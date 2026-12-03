@@ -180,33 +180,24 @@
     }
 
     .api-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-      gap: 6px 20px;
-      align-items: baseline;
-      padding: 9px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 10px 16px;
       border-bottom: 1px solid var(--hairline);
     }
 
     .api-row:last-child { border-bottom: 0; }
 
-    @media (max-width: 720px) {
-      .api-row {
-        grid-template-columns: 1fr;
-        gap: 2px;
-      }
-    }
-
     .api-sig {
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 12.5px;
       line-height: 1.45;
-      overflow-x: auto;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
 
     .api-desc {
-      font-size: 12.5px;
+      font-size: 13px;
       color: var(--ink-2);
     }
 
@@ -804,15 +795,15 @@
           <div class="api-desc">Returns transformed box quads (<code>content</code>, <code>padding</code>, <code>border</code>, <code>margin</code>) relative to a node.</div>
         </div>
         <div class="api-row">
-          <div class="api-sig"><span class="tok-fn">convertQuadFromNode</span><span class="tok-op">(</span>quad<span class="tok-op">:</span> <span class="tok-bi">DOMQuadInit</span><span class="tok-op">,</span> from<span class="tok-op">:</span> <span class="tok-bi">GeometryNode</span><span class="tok-op">,</span> opts<span class="tok-op">?):</span> <span class="tok-bi">DOMQuad</span></div>
+          <div class="api-sig"><span class="tok-fn">convertQuadFromNode</span><span class="tok-op">(</span>quad<span class="tok-op">:</span> <span class="tok-bi">DOMQuadInit</span><span class="tok-op">,</span> from<span class="tok-op">:</span> <span class="tok-bi">GeometryNode</span><span class="tok-op">,</span> options<span class="tok-op">?):</span> <span class="tok-bi">DOMQuad</span></div>
           <div class="api-desc">Projects a quad from <code>from</code> into this node's coordinate space.</div>
         </div>
         <div class="api-row">
-          <div class="api-sig"><span class="tok-fn">convertRectFromNode</span><span class="tok-op">(</span>rect<span class="tok-op">:</span> <span class="tok-bi">DOMRectReadOnly</span><span class="tok-op">,</span> from<span class="tok-op">:</span> <span class="tok-bi">GeometryNode</span><span class="tok-op">,</span> opts<span class="tok-op">?):</span> <span class="tok-bi">DOMQuad</span></div>
+          <div class="api-sig"><span class="tok-fn">convertRectFromNode</span><span class="tok-op">(</span>rect<span class="tok-op">:</span> <span class="tok-bi">DOMRectReadOnly</span><span class="tok-op">,</span> from<span class="tok-op">:</span> <span class="tok-bi">GeometryNode</span><span class="tok-op">,</span> options<span class="tok-op">?):</span> <span class="tok-bi">DOMQuad</span></div>
           <div class="api-desc">Projects an axis-aligned rect from <code>from</code> into this node's space as a quad.</div>
         </div>
         <div class="api-row">
-          <div class="api-sig"><span class="tok-fn">convertPointFromNode</span><span class="tok-op">(</span>point<span class="tok-op">:</span> <span class="tok-bi">DOMPointInit</span><span class="tok-op">,</span> from<span class="tok-op">:</span> <span class="tok-bi">GeometryNode</span><span class="tok-op">,</span> opts<span class="tok-op">?):</span> <span class="tok-bi">DOMPoint</span></div>
+          <div class="api-sig"><span class="tok-fn">convertPointFromNode</span><span class="tok-op">(</span>point<span class="tok-op">:</span> <span class="tok-bi">DOMPointInit</span><span class="tok-op">,</span> from<span class="tok-op">:</span> <span class="tok-bi">GeometryNode</span><span class="tok-op">,</span> options<span class="tok-op">?):</span> <span class="tok-bi">DOMPoint</span></div>
           <div class="api-desc">Maps a 2D/3D point from <code>from</code> into this node's local coordinate space.</div>
         </div>
       </div>
