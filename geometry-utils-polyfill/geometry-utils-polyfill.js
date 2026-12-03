@@ -92,11 +92,56 @@ export function assertSameOriginPath(winA, winB) {
 }
 
 /**
+ * Recovers subpixel border-box dimensions (avoiding offsetWidth/offsetHeight
+ * integer rounding): solves the 2D AABB linear system from getBoundingClientRect()
+ * when well-conditioned, falling back to getComputedStyle() (e.g. near ±45°).
+ */
+function getSubpixelBorderBoxSize(el, linearMatrix, rect) {
+  const ow = el.offsetWidth || 0;
+  const oh = el.offsetHeight || 0;
+
+  if (linearMatrix && linearMatrix.is2D && rect && rect.width > 0 && rect.height > 0) {
+    const aa = Math.abs(linearMatrix.a);
+    const ab = Math.abs(linearMatrix.b);
+    const ac = Math.abs(linearMatrix.c);
+    const ad = Math.abs(linearMatrix.d);
+    const det = aa * ad - ab * ac;
+    if (Math.abs(det) > 1e-2) {
+      const w = (ad * rect.width - ac * rect.height) / det;
+      const h = (aa * rect.height - ab * rect.width) / det;
+      if (w > 0 && h > 0 && (!ow || Math.abs(w - ow) <= 1.5) && (!oh || Math.abs(h - oh) <= 1.5)) {
+        return { width: w, height: h };
+      }
+    }
+  }
+
+  const cs = el.ownerDocument.defaultView.getComputedStyle(el);
+  const rawW = parseFloat(cs.width);
+  const rawH = parseFloat(cs.height);
+  if (Number.isFinite(rawW) && Number.isFinite(rawH)) {
+    const isBorderBox = cs.boxSizing === "border-box";
+    const w = isBorderBox
+      ? rawW
+      : rawW + parsePx(cs.paddingLeft) + parsePx(cs.paddingRight) +
+        parsePx(cs.borderLeftWidth) + parsePx(cs.borderRightWidth);
+    const h = isBorderBox
+      ? rawH
+      : rawH + parsePx(cs.paddingTop) + parsePx(cs.paddingBottom) +
+        parsePx(cs.borderTopWidth) + parsePx(cs.borderBottomWidth);
+    if ((!ow || Math.abs(w - ow) <= 1.5) && (!oh || Math.abs(h - oh) <= 1.5)) {
+      return { width: w, height: h };
+    }
+  }
+
+  return { width: ow || (rect ? rect.width : 0), height: oh || (rect ? rect.height : 0) };
+}
+
+/**
  * Computes the linear CSS transform chain (root -> el) and anchors the border-box
  * origin against getBoundingClientRect(). Exact for all 2D affine transforms,
  * flexbox, grid, sticky positioning, scroll containers, and open Shadow DOM.
  */
-function getElementBorderBoxToViewportMatrix(el) {
+function getElementBorderBoxGeometry(el) {
   const win = el.ownerDocument.defaultView;
   const chain = [];
   let cur = el;
@@ -127,9 +172,8 @@ function getElementBorderBoxToViewportMatrix(el) {
     }
   }
 
-  // Exact border-box dimensions (untransformed)
-  const w = el.offsetWidth || 0;
-  const h = el.offsetHeight || 0;
+  const rect = el.getBoundingClientRect();
+  const { width: w, height: h } = getSubpixelBorderBoxSize(el, matrix, rect);
   const corners = [
     matrix.transformPoint(new DOMPoint(0, 0)),
     matrix.transformPoint(new DOMPoint(w, 0)),
@@ -138,13 +182,16 @@ function getElementBorderBoxToViewportMatrix(el) {
   ];
   const minX = Math.min(...corners.map(c => c.x));
   const minY = Math.min(...corners.map(c => c.y));
-  const rect = el.getBoundingClientRect();
   if (Number.isFinite(rect.left) && Number.isFinite(rect.top)) {
     matrix = new DOMMatrix()
       .translate(rect.left - minX, rect.top - minY)
       .multiply(matrix);
   }
-  return matrix;
+  return { matrix, width: w, height: h };
+}
+
+function getElementBorderBoxToViewportMatrix(el) {
+  return getElementBorderBoxGeometry(el).matrix;
 }
 
 /**
@@ -271,11 +318,10 @@ export function getBoxQuads(node, options = {}) {
     }
     const insets = getBoxInsets(node, box);
     if (clientRects.length === 1) {
-      const borderToTarget = ancestorToTarget.multiply(
-        getNodeBoxToAncestorMatrix(node, "border", commonWin)
-      );
-      const w = node.offsetWidth || clientRects[0].width;
-      const h = node.offsetHeight || clientRects[0].height;
+      const geom = getElementBorderBoxGeometry(node);
+      const borderToTarget = vpToTarget.multiply(geom.matrix);
+      const w = geom.width || clientRects[0].width;
+      const h = geom.height || clientRects[0].height;
       return [
         transformRectToQuad(
           insets.left,

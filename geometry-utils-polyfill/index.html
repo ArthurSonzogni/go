@@ -23,7 +23,6 @@
       --text-color: #b45309;
       --shadow-color: #be123c;
       --frame-color: #15803d;
-      --native-color: #059669;
       --ok: #15803d;
       --ok-bg: rgba(21, 128, 61, 0.09);
       --err: #dc2626;
@@ -241,7 +240,12 @@
       transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
     }
 
-    .segmented button:hover { color: var(--ink); }
+    .segmented button:hover:not(:disabled) { color: var(--ink); }
+
+    .segmented button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
 
     .segmented button.active {
       background: var(--surface);
@@ -314,19 +318,10 @@
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
     }
 
-    .hint-tag {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--ink-3);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .hint-tag.has-native { color: var(--ok); }
-
     /* Demo Stages */
     .stage {
       position: relative;
-      padding: 26px 24px;
+      padding: 24px;
       background: #fcfcfb;
       overflow: hidden;
     }
@@ -373,13 +368,6 @@
       width: 7px;
       height: 7px;
       border-radius: 2px;
-      display: inline-block;
-    }
-
-    .dot-dashed {
-      width: 10px;
-      height: 0;
-      border-top: 2px dashed var(--native-color);
       display: inline-block;
     }
 
@@ -445,67 +433,100 @@
 
     #sandbox-frame { display: none; }
 
-    /* Shared two-box layout for convert* demos */
-    .pair-stage {
+    /* Convert demos: overlapping From/To on left + To's flat local coordinates on right */
+    .convert-layout {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
+      grid-template-columns: minmax(0, 1.15fr) auto minmax(0, 1fr);
+      gap: 16px 20px;
       align-items: center;
       justify-items: center;
-      min-height: 162px;
     }
 
-    @media (max-width: 620px) {
-      .pair-stage { grid-template-columns: 1fr; gap: 36px; }
+    @media (max-width: 700px) {
+      .convert-layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .convert-arrow { transform: rotate(90deg); }
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pane-caption {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+
+    .convert-arrow {
+      font-family: var(--mono);
+      font-size: 16px;
+      color: var(--ink-3);
+      user-select: none;
+    }
+
+    .overlap-arena {
+      position: relative;
+      width: 280px;
+      height: 148px;
+      cursor: crosshair;
+      user-select: none;
     }
 
     .space-box {
-      position: relative;
-      width: 224px;
-      height: 106px;
-      background: var(--surface);
+      position: absolute;
+      width: 212px;
+      height: 102px;
       border: 2px solid var(--hairline-strong);
       border-radius: 6px;
-      padding: 10px 12px;
-      user-select: none;
+      padding: 8px 10px;
       overflow: visible;
     }
 
-    .space-box.source {
+    .space-box.from {
+      left: 14px;
+      top: 20px;
+      background: rgba(255, 255, 255, 0.92);
       border-color: rgba(29, 78, 216, 0.55);
-      cursor: crosshair;
+      z-index: 1;
     }
 
-    .space-box.target {
+    .space-box.to {
+      left: 54px;
+      top: 26px;
+      background: rgba(124, 58, 237, 0.04);
       border-color: rgba(124, 58, 237, 0.55);
-    }
-
-    .space-label {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink);
       pointer-events: none;
+      z-index: 2;
     }
 
-    .space-label span:last-child {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-weight: 400;
-      color: var(--ink-3);
+    .local-preview {
+      position: relative;
+      width: 212px;
+      height: 102px;
+      background: var(--surface);
+      border: 2px solid rgba(124, 58, 237, 0.45);
+      border-radius: 6px;
+      padding: 8px 10px;
+      overflow: visible;
     }
 
-    .origin-tag {
+    .box-tag {
       position: absolute;
-      left: 3px;
-      top: -18px;
       font-family: var(--mono);
       font-size: 10px;
-      color: var(--ink-3);
+      font-weight: 500;
       pointer-events: none;
     }
+
+    .box-tag.from-tag { left: 4px; top: -17px; color: var(--accent); }
+    .box-tag.to-tag   { right: 4px; bottom: -17px; color: var(--b-color); }
+    .box-tag.flat-tag { left: 4px; top: -17px; color: var(--b-color); }
 
     .local-svg {
       position: absolute;
@@ -517,7 +538,17 @@
       pointer-events: none;
     }
 
-    /* Demo 2: convertPointFromNode pin living inside Target B's DOM */
+    .dom-pin-source {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: var(--accent);
+      pointer-events: none;
+      z-index: 5;
+    }
+
     .dom-pin {
       position: absolute;
       width: 14px;
@@ -538,30 +569,6 @@
       background: var(--b-color);
     }
 
-    .dom-pin-source {
-      position: absolute;
-      width: 6px;
-      height: 6px;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      background: var(--accent);
-      pointer-events: none;
-      z-index: 5;
-    }
-
-    .dom-pin-native {
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      border: 1.5px dashed var(--native-color);
-      pointer-events: none;
-      z-index: 7;
-      display: none;
-    }
-
-    /* Demo 3: interactive rect inside Source A */
     .source-rect {
       position: absolute;
       border: 1.5px solid var(--accent);
@@ -712,7 +719,6 @@
     }
 
     .code-size { color: var(--ink-3); font-size: 11.5px; }
-
     .actions { display: inline-flex; align-items: center; gap: 6px; }
 
     .btn {
@@ -831,26 +837,18 @@
               </label>
             </div>
             <div class="toolbar-right">
-              <div class="segmented" id="overlay-pills" role="group" aria-label="Overlay mode" style="display:none">
-                <button type="button" data-mode="both" class="active">both</button>
-                <button type="button" data-mode="polyfill">polyfill</button>
-                <button type="button" data-mode="native">native</button>
+              <div class="segmented engine-pills" role="group" aria-label="Implementation">
+                <button type="button" data-engine="polyfill" class="active">polyfill</button>
+                <button type="button" data-engine="native">native</button>
               </div>
-              <span id="runtime-tag" class="hint-tag">Polyfill only</span>
             </div>
           </div>
           <div class="stage" id="quads-stage">
             <svg class="stage-svg" id="quads-svg" aria-hidden="true"></svg>
             <div class="quads-grid">
-              <div class="quad-cell">
-                <div id="q-elem">Element</div>
-              </div>
-              <div class="quad-cell">
-                <div class="text-specimen"><span id="frag-inline">Wrapped text splits into per-line quads.</span></div>
-              </div>
-              <div class="quad-cell">
-                <div id="shadow-host"></div>
-              </div>
+              <div class="quad-cell"><div id="q-elem">Element</div></div>
+              <div class="quad-cell"><div class="text-specimen"><span id="frag-inline">Wrapped text splits into per-line quads.</span></div></div>
+              <div class="quad-cell"><div id="shadow-host"></div></div>
               <div class="quad-cell">
                 <iframe id="same-origin-frame" title="Same-origin iframe" srcdoc='<!DOCTYPE html>
                   <style>
@@ -874,7 +872,6 @@
               <span><i class="dot" style="background:var(--text-color)"></i>Text</span>
               <span><i class="dot" style="background:var(--shadow-color)"></i>Shadow</span>
               <span><i class="dot" style="background:var(--frame-color)"></i>Iframe</span>
-              <span id="native-key" style="display:none"><i class="dot-dashed"></i>Native</span>
             </div>
           </div>
         </article>
@@ -883,36 +880,51 @@
         <article class="method-card">
           <div class="method-head">
             <div class="method-sig"><span class="tok-fn">convertPointFromNode</span><span class="tok-op">(</span>point<span class="tok-op">:</span> <span class="tok-bi">DOMPointInit</span><span class="tok-op">,</span> from<span class="tok-op">:</span> <span class="tok-bi">GeometryNode</span><span class="tok-op">,</span> options<span class="tok-op">?):</span> <span class="tok-bi">DOMPoint</span></div>
-            <div class="method-desc">Maps a point from <code>from</code> into this node's coordinate space. Move over <strong>Source A</strong>: the purple ring is a DOM child of <strong>Target B</strong> positioned at the converted <code>(x, y)</code> — it lands on the exact same pixel despite Target B's rotation and skew.</div>
+            <div class="method-desc">Maps a point from <strong>From</strong> into <strong>To</strong>'s coordinate space. Move over the overlapping boxes: the right box shows the returned point inside <strong>To</strong>'s untransformed local coordinates.</div>
           </div>
           <div class="toolbar">
             <div class="toolbar-left">
               <label class="slider-ctl">
-                <span class="lbl">Target B rotate</span>
-                <input id="pt-rot" type="range" min="-35" max="35" value="10" aria-label="Rotate Target B">
+                <span class="lbl">To rotate</span>
+                <input id="pt-rot" type="range" min="-35" max="35" value="10" aria-label="Rotate To box">
                 <span class="val" id="pt-rot-val">10°</span>
               </label>
             </div>
-            <span class="hint-tag">Hover or click Source A</span>
-          </div>
-          <div class="stage pair-stage" id="pt-stage">
-            <div class="space-box source" id="pt-a" style="transform: rotate(-8deg);">
-              <span class="origin-tag">(0, 0)</span>
-              <div class="space-label"><span>Source A</span><span>rotate(-8deg)</span></div>
-              <div class="dom-pin-source" id="pt-dot-a"></div>
+            <div class="toolbar-right">
+              <div class="segmented engine-pills" role="group" aria-label="Implementation">
+                <button type="button" data-engine="polyfill" class="active">polyfill</button>
+                <button type="button" data-engine="native">native</button>
+              </div>
             </div>
-            <div class="space-box target" id="pt-b" style="transform: rotate(10deg) skewX(-8deg);">
-              <span class="origin-tag">(0, 0)</span>
-              <div class="space-label"><span>Target B</span><span>owns purple ring</span></div>
-              <div class="dom-pin" id="pt-pin-b" title="Child of Target B"></div>
-              <div class="dom-pin-native" id="pt-pin-native"></div>
+          </div>
+          <div class="stage convert-layout">
+            <div class="pane">
+              <div class="overlap-arena" id="pt-arena">
+                <div class="space-box from" id="pt-a" style="transform: rotate(-7deg);">
+                  <span class="box-tag from-tag">from (-7°)</span>
+                  <div class="dom-pin-source" id="pt-dot-a"></div>
+                </div>
+                <div class="space-box to" id="pt-b" style="transform: rotate(10deg) skewX(-8deg);">
+                  <span class="box-tag to-tag">to (rotated + skewed)</span>
+                  <div class="dom-pin" id="pt-pin-b"></div>
+                </div>
+              </div>
+              <span class="pane-caption">Overlapping elements on screen</span>
+            </div>
+            <span class="convert-arrow" aria-hidden="true">→</span>
+            <div class="pane">
+              <div class="local-preview" id="pt-flat-b">
+                <span class="box-tag flat-tag">to local (0, 0)</span>
+                <div class="dom-pin" id="pt-pin-flat"></div>
+              </div>
+              <span class="pane-caption">Result in To's local coordinates</span>
             </div>
           </div>
           <div class="telemetry">
-            <div id="pt-readout">A (112.0, 56.0) → B —</div>
+            <div id="pt-readout">From → To: —</div>
             <div class="key">
-              <span><i class="dot" style="background:var(--accent)"></i>Point in A</span>
-              <span><i class="dot" style="background:var(--b-color)"></i>Child of B placed at converted (x, y)</span>
+              <span><i class="dot" style="background:var(--accent)"></i>Point in From</span>
+              <span><i class="dot" style="background:var(--b-color)"></i>Converted point in To</span>
             </div>
           </div>
         </article>
@@ -921,35 +933,51 @@
         <article class="method-card">
           <div class="method-head">
             <div class="method-sig"><span class="tok-fn">convertRectFromNode</span><span class="tok-op">(</span>rect<span class="tok-op">:</span> <span class="tok-bi">DOMRectReadOnly</span><span class="tok-op">,</span> from<span class="tok-op">:</span> <span class="tok-bi">GeometryNode</span><span class="tok-op">,</span> options<span class="tok-op">?):</span> <span class="tok-bi">DOMQuad</span></div>
-            <div class="method-desc">Projects an axis-aligned rectangle from <code>from</code> into this node's space as a 4-corner <code>DOMQuad</code>. Move over <strong>Source A</strong> to reposition the blue rect; Target B renders the returned quad inside its own transformed SVG.</div>
+            <div class="method-desc">Projects an axis-aligned rectangle from <strong>From</strong> into <strong>To</strong>'s coordinate space as a rotated/skewed <code>DOMQuad</code>. Move over the left box to move the rect.</div>
           </div>
           <div class="toolbar">
             <div class="toolbar-left">
               <label class="slider-ctl">
-                <span class="lbl">Target B rotate</span>
-                <input id="rect-rot" type="range" min="-35" max="35" value="12" aria-label="Rotate Target B">
-                <span class="val" id="rect-rot-val">12°</span>
+                <span class="lbl">To rotate</span>
+                <input id="rect-rot" type="range" min="-35" max="35" value="11" aria-label="Rotate To box">
+                <span class="val" id="rect-rot-val">11°</span>
               </label>
             </div>
-            <span class="hint-tag">Hover or click Source A</span>
-          </div>
-          <div class="stage pair-stage" id="rect-stage">
-            <div class="space-box source" id="rect-a" style="transform: rotate(-9deg);">
-              <span class="origin-tag">(0, 0)</span>
-              <div class="space-label"><span>Source A</span><span>rect (76×34)</span></div>
-              <div class="source-rect" id="rect-src"></div>
+            <div class="toolbar-right">
+              <div class="segmented engine-pills" role="group" aria-label="Implementation">
+                <button type="button" data-engine="polyfill" class="active">polyfill</button>
+                <button type="button" data-engine="native">native</button>
+              </div>
             </div>
-            <div class="space-box target" id="rect-b" style="transform: rotate(12deg) skewX(-10deg);">
-              <span class="origin-tag">(0, 0)</span>
-              <div class="space-label"><span>Target B</span><span>owns purple quad</span></div>
-              <svg class="local-svg" id="rect-b-svg" aria-hidden="true"></svg>
+          </div>
+          <div class="stage convert-layout">
+            <div class="pane">
+              <div class="overlap-arena" id="rect-arena">
+                <div class="space-box from" id="rect-a" style="transform: rotate(-8deg);">
+                  <span class="box-tag from-tag">from (-8°)</span>
+                  <div class="source-rect" id="rect-src"></div>
+                </div>
+                <div class="space-box to" id="rect-b" style="transform: rotate(11deg) skewX(-10deg);">
+                  <span class="box-tag to-tag">to (rotated + skewed)</span>
+                  <svg class="local-svg" id="rect-b-svg" aria-hidden="true"></svg>
+                </div>
+              </div>
+              <span class="pane-caption">Overlapping elements on screen</span>
+            </div>
+            <span class="convert-arrow" aria-hidden="true">→</span>
+            <div class="pane">
+              <div class="local-preview">
+                <span class="box-tag flat-tag">to local (0, 0)</span>
+                <svg class="local-svg" id="rect-flat-svg" aria-hidden="true"></svg>
+              </div>
+              <span class="pane-caption">Result quad in To's local coordinates</span>
             </div>
           </div>
           <div class="telemetry">
-            <div id="rect-readout">Rect in A → Quad in B: —</div>
+            <div id="rect-readout">Rect in From → Quad in To: —</div>
             <div class="key">
-              <span><i class="dot" style="background:var(--accent)"></i>Rect in A</span>
-              <span><i class="dot" style="background:var(--b-color)"></i>Converted quad drawn in B's SVG</span>
+              <span><i class="dot" style="background:var(--accent)"></i>Rect in From</span>
+              <span><i class="dot" style="background:var(--b-color)"></i>Converted quad in To</span>
             </div>
           </div>
         </article>
@@ -958,40 +986,56 @@
         <article class="method-card">
           <div class="method-head">
             <div class="method-sig"><span class="tok-fn">convertQuadFromNode</span><span class="tok-op">(</span>quad<span class="tok-op">:</span> <span class="tok-bi">DOMQuadInit</span><span class="tok-op">,</span> from<span class="tok-op">:</span> <span class="tok-bi">GeometryNode</span><span class="tok-op">,</span> options<span class="tok-op">?):</span> <span class="tok-bi">DOMQuad</span></div>
-            <div class="method-desc">Projects an arbitrary non-rectangular 4-corner quad from <code>from</code> into this node's space. Skew the trapezoid or spin <strong>Target B</strong> — the quad drawn inside Target B stays locked to Source A's trapezoid.</div>
+            <div class="method-desc">Projects an arbitrary non-rectangular 4-corner quad from <strong>From</strong> into <strong>To</strong>'s coordinate space. Adjust the slant or rotation to watch the mapped quad update.</div>
           </div>
           <div class="toolbar">
             <div class="toolbar-left">
               <label class="slider-ctl">
-                <span class="lbl">Quad slant</span>
-                <input id="quad-slant" type="range" min="-28" max="28" value="16" aria-label="Slant trapezoid">
-                <span class="val" id="quad-slant-val">16px</span>
+                <span class="lbl">slant</span>
+                <input id="quad-slant" type="range" min="-22" max="22" value="14" aria-label="Slant trapezoid">
+                <span class="val" id="quad-slant-val">14px</span>
               </label>
               <label class="slider-ctl">
-                <span class="lbl">Target B rotate</span>
-                <input id="quad-rot" type="range" min="-35" max="35" value="-11" aria-label="Rotate Target B">
+                <span class="lbl">To rotate</span>
+                <input id="quad-rot" type="range" min="-35" max="35" value="-11" aria-label="Rotate To box">
                 <span class="val" id="quad-rot-val">-11°</span>
               </label>
             </div>
-            <span class="hint-tag">4-vertex arbitrary quad</span>
-          </div>
-          <div class="stage pair-stage" id="quad-stage">
-            <div class="space-box source" id="quad-a" style="transform: rotate(7deg);">
-              <span class="origin-tag">(0, 0)</span>
-              <div class="space-label"><span>Source A</span><span>trapezoid</span></div>
-              <svg class="local-svg" id="quad-a-svg" aria-hidden="true"></svg>
+            <div class="toolbar-right">
+              <div class="segmented engine-pills" role="group" aria-label="Implementation">
+                <button type="button" data-engine="polyfill" class="active">polyfill</button>
+                <button type="button" data-engine="native">native</button>
+              </div>
             </div>
-            <div class="space-box target" id="quad-b" style="transform: rotate(-11deg) skewX(8deg);">
-              <span class="origin-tag">(0, 0)</span>
-              <div class="space-label"><span>Target B</span><span>owns purple quad</span></div>
-              <svg class="local-svg" id="quad-b-svg" aria-hidden="true"></svg>
+          </div>
+          <div class="stage convert-layout">
+            <div class="pane">
+              <div class="overlap-arena" id="quad-arena" style="cursor:default">
+                <div class="space-box from" id="quad-a" style="transform: rotate(7deg);">
+                  <span class="box-tag from-tag">from (+7°)</span>
+                  <svg class="local-svg" id="quad-a-svg" aria-hidden="true"></svg>
+                </div>
+                <div class="space-box to" id="quad-b" style="transform: rotate(-11deg) skewX(8deg);">
+                  <span class="box-tag to-tag">to (rotated + skewed)</span>
+                  <svg class="local-svg" id="quad-b-svg" aria-hidden="true"></svg>
+                </div>
+              </div>
+              <span class="pane-caption">Overlapping elements on screen</span>
+            </div>
+            <span class="convert-arrow" aria-hidden="true">→</span>
+            <div class="pane">
+              <div class="local-preview">
+                <span class="box-tag flat-tag">to local (0, 0)</span>
+                <svg class="local-svg" id="quad-flat-svg" aria-hidden="true"></svg>
+              </div>
+              <span class="pane-caption">Result quad in To's local coordinates</span>
             </div>
           </div>
           <div class="telemetry">
-            <div id="quad-readout">Quad in A → Quad in B: —</div>
+            <div id="quad-readout">Quad in From → Quad in To: —</div>
             <div class="key">
-              <span><i class="dot" style="background:var(--accent)"></i>Trapezoid in A</span>
-              <span><i class="dot" style="background:var(--b-color)"></i>Converted quad drawn in B's SVG</span>
+              <span><i class="dot" style="background:var(--accent)"></i>Trapezoid in From</span>
+              <span><i class="dot" style="background:var(--b-color)"></i>Converted quad in To</span>
             </div>
           </div>
         </article>
@@ -1005,7 +1049,7 @@
       </div>
       <div class="table-wrap">
         <div class="flag-bar" id="flag-bar">
-          <span><strong>Enable native in Chrome</strong> and reload to compare live:</span>
+          <span><strong>Enable native in Chrome</strong> and reload to toggle Native above and compare live:</span>
           <div class="flag-chips">
             <button type="button" class="copy-chip" data-copy="chrome://flags/#enable-experimental-web-platform-features">
               <span>chrome://flags/#enable-experimental-web-platform-features</span>
@@ -1068,8 +1112,8 @@
             </tr>
             <tr>
               <td><code>A → B → A</code> iframe</td>
-              <td>SOP blocks JS across <code>origin-b</code>; naive layout walk would leak <code>B</code>.</td>
-              <td><span class="sec-pill mitigated">Blocked (#14131 → SecurityError)</span></td>
+              <td>SOP blocks JS across <code>origin-b</code>; naive layout walk would leak <code>B</code> (<a href="https://github.com/w3c/csswg-drafts/issues/14170">csswg#14170</a>).</td>
+              <td><span class="sec-pill mitigated">Blocked (<a href="https://github.com/w3c/csswg-drafts/pull/14131">PR #14131</a> → SecurityError)</span></td>
             </tr>
           </tbody>
         </table>
@@ -1114,6 +1158,8 @@
       typeof Element.prototype.getBoxQuads === "function" &&
       typeof Element.prototype.convertPointFromNode === "function";
 
+    let activeEngine = "polyfill"; // "polyfill" | "native"
+
     // Copy buttons on Chrome flag chips
     for (const chip of document.querySelectorAll(".copy-chip")) {
       chip.addEventListener("click", async () => {
@@ -1124,14 +1170,51 @@
       });
     }
 
-    const overlayPills = document.getElementById("overlay-pills");
-    const nativeKey = document.getElementById("native-key");
     const flagBar = document.getElementById("flag-bar");
     if (hasNative) {
-      overlayPills.style.display = "inline-flex";
-      nativeKey.style.display = "inline-flex";
       flagBar.classList.add("hidden");
     }
+
+    // Synced polyfill / native switchers across all 4 demos
+    const engineGroups = Array.from(document.querySelectorAll(".engine-pills"));
+    for (const group of engineGroups) {
+      const natBtn = group.querySelector('[data-engine="native"]');
+      if (!hasNative) {
+        natBtn.disabled = true;
+        natBtn.title = "Enable native GeometryUtils in Chrome (see Polyfill vs Native below)";
+      }
+      group.addEventListener("click", (e) => {
+        if (e.target.tagName !== "BUTTON" || e.target.disabled) return;
+        activeEngine = e.target.dataset.engine;
+        for (const g of engineGroups) {
+          for (const b of g.querySelectorAll("button")) {
+            b.classList.toggle("active", b.dataset.engine === activeEngine);
+          }
+        }
+        renderAllDemos();
+      });
+    }
+
+    // Unified engine dispatch (identical styling for both polyfill and native)
+    const runGetBoxQuads = (node, opts) =>
+      activeEngine === "native" && hasNative && typeof node.getBoxQuads === "function"
+        ? node.getBoxQuads(opts)
+        : getBoxQuads(node, opts);
+
+    const runConvertPoint = (target, pt, from, opts) =>
+      activeEngine === "native" && hasNative && typeof target.convertPointFromNode === "function"
+        ? target.convertPointFromNode(pt, from, opts)
+        : convertPointFromNode(target, pt, from, opts);
+
+    const runConvertRect = (target, rect, from, opts) =>
+      activeEngine === "native" && hasNative && typeof target.convertRectFromNode === "function"
+        ? target.convertRectFromNode(rect, from, opts)
+        : convertRectFromNode(target, rect, from, opts);
+
+    const runConvertQuad = (target, quad, from, opts) =>
+      activeEngine === "native" && hasNative && typeof target.convertQuadFromNode === "function"
+        ? target.convertQuadFromNode(quad, from, opts)
+        : convertQuadFromNode(target, quad, from, opts);
 
     // Open Shadow DOM specimen for Demo 1
     const shadowHost = document.getElementById("shadow-host");
@@ -1163,34 +1246,36 @@
     const fragInline = document.getElementById("frag-inline");
     const sameOriginFrame = document.getElementById("same-origin-frame");
     const sandboxFrame = document.getElementById("sandbox-frame");
-    const runtimeTag = document.getElementById("runtime-tag");
 
+    const ptArena = document.getElementById("pt-arena");
     const ptA = document.getElementById("pt-a");
     const ptB = document.getElementById("pt-b");
     const ptDotA = document.getElementById("pt-dot-a");
     const ptPinB = document.getElementById("pt-pin-b");
-    const ptPinNative = document.getElementById("pt-pin-native");
+    const ptPinFlat = document.getElementById("pt-pin-flat");
     const ptRot = document.getElementById("pt-rot");
 
+    const rectArena = document.getElementById("rect-arena");
     const rectA = document.getElementById("rect-a");
     const rectB = document.getElementById("rect-b");
     const rectSrc = document.getElementById("rect-src");
     const rectBSvg = document.getElementById("rect-b-svg");
+    const rectFlatSvg = document.getElementById("rect-flat-svg");
     const rectRot = document.getElementById("rect-rot");
 
     const quadA = document.getElementById("quad-a");
     const quadB = document.getElementById("quad-b");
     const quadASvg = document.getElementById("quad-a-svg");
     const quadBSvg = document.getElementById("quad-b-svg");
+    const quadFlatSvg = document.getElementById("quad-flat-svg");
     const quadSlant = document.getElementById("quad-slant");
     const quadRot = document.getElementById("quad-rot");
 
-    // Interactive state
+    // Interactive state (centered inside the overlap of From & To)
     let currentBox = "border";
-    let overlayMode = "both";
-    let ptLocalA = { x: 112, y: 60 };
-    let rectPosA = { x: 74, y: 46, width: 76, height: 34 };
-    let slantPx = 16;
+    let ptLocalA = { x: 128, y: 52 };
+    let rectPosA = { x: 86, y: 34, width: 72, height: 34 };
+    let slantPx = 14;
 
     const NS = "http://www.w3.org/2000/svg";
     function svgEl(tag, attrs) {
@@ -1199,17 +1284,15 @@
       return el;
     }
 
-    function drawQuad(svgTarget, q, stroke, fill, { showVertices = false, dashed = false } = {}) {
+    function drawQuad(svgTarget, q, stroke, fill, { showVertices = false } = {}) {
       const pts = `${q.p1.x},${q.p1.y} ${q.p2.x},${q.p2.y} ${q.p3.x},${q.p3.y} ${q.p4.x},${q.p4.y}`;
-      const attrs = {
+      svgTarget.appendChild(svgEl("polygon", {
         points: pts,
         stroke,
         "stroke-width": 1.6,
         fill,
         "vector-effect": "non-scaling-stroke",
-      };
-      if (dashed) attrs["stroke-dasharray"] = "4 3";
-      svgTarget.appendChild(svgEl("polygon", attrs));
+      }));
       if (showVertices) {
         for (const p of [q.p1, q.p2, q.p3, q.p4]) {
           svgTarget.appendChild(svgEl("circle", {
@@ -1241,60 +1324,39 @@
     function getSourceTrapezoid() {
       const s = slantPx;
       return {
-        p1: { x: 64 + s, y: 40 },
-        p2: { x: 162 + s, y: 44 },
-        p3: { x: 174 - s, y: 84 },
-        p4: { x: 52 - s, y: 80 },
+        p1: { x: 84 + s, y: 28 },
+        p2: { x: 162 + s, y: 32 },
+        p3: { x: 170 - s, y: 74 },
+        p4: { x: 76 - s, y: 70 },
       };
     }
 
     // --- Demo 1: getBoxQuads ---
     function renderQuadsDemo() {
       quadsSvg.innerHTML = "";
-      const showPoly = !hasNative || overlayMode !== "native";
-      const showNat = hasNative && overlayMode !== "polyfill";
       const textNode = fragInline.firstChild;
       const innerEl = sameOriginFrame.contentDocument?.getElementById("inner-target");
 
-      const qe = getBoxQuads(qElem, { box: currentBox, relativeTo: quadsStage })[0];
+      const qe = runGetBoxQuads(qElem, { box: currentBox, relativeTo: quadsStage })[0];
+      if (qe) drawQuad(quadsSvg, qe, "#1d4ed8", "rgba(29, 78, 216, 0.08)", { showVertices: true });
 
-      if (showPoly) {
-        if (qe) drawQuad(quadsSvg, qe, "#1d4ed8", "rgba(29, 78, 216, 0.08)", { showVertices: true });
-        if (textNode && textNode.nodeType === 3) {
-          for (const tq of getBoxQuads(textNode, { relativeTo: quadsStage })) {
-            drawQuad(quadsSvg, tq, "#b45309", "rgba(180, 83, 9, 0.10)");
-          }
-        }
-        const sq = getBoxQuads(shadowBox, { box: currentBox, relativeTo: quadsStage })[0];
-        if (sq) drawQuad(quadsSvg, sq, "#be123c", "rgba(190, 18, 60, 0.08)");
-        if (innerEl) {
-          const fq = getBoxQuads(innerEl, { box: currentBox, relativeTo: quadsStage })[0];
-          if (fq) drawQuad(quadsSvg, fq, "#15803d", "rgba(21, 128, 61, 0.09)");
+      if (textNode && textNode.nodeType === 3) {
+        for (const tq of runGetBoxQuads(textNode, { relativeTo: quadsStage })) {
+          drawQuad(quadsSvg, tq, "#b45309", "rgba(180, 83, 9, 0.10)");
         }
       }
 
-      if (showNat) {
-        const natFill = overlayMode === "native" ? "rgba(5, 150, 105, 0.09)" : "none";
-        const natOpts = { dashed: overlayMode === "both", showVertices: overlayMode === "native" };
-        for (const el of [qElem, shadowBox, innerEl]) {
-          if (!el || typeof el.getBoxQuads !== "function") continue;
-          try {
-            const q = el.getBoxQuads({ box: currentBox, relativeTo: quadsStage })[0];
-            if (q) drawQuad(quadsSvg, q, "#059669", natFill, natOpts);
-          } catch {}
-        }
-        if (textNode && typeof textNode.getBoxQuads === "function") {
-          try {
-            for (const tq of textNode.getBoxQuads({ relativeTo: quadsStage })) {
-              drawQuad(quadsSvg, tq, "#059669", natFill, { dashed: overlayMode === "both" });
-            }
-          } catch {}
-        }
+      const sq = runGetBoxQuads(shadowBox, { box: currentBox, relativeTo: quadsStage })[0];
+      if (sq) drawQuad(quadsSvg, sq, "#be123c", "rgba(190, 18, 60, 0.08)");
+
+      if (innerEl) {
+        const fq = runGetBoxQuads(innerEl, { box: currentBox, relativeTo: quadsStage })[0];
+        if (fq) drawQuad(quadsSvg, fq, "#15803d", "rgba(21, 128, 61, 0.09)");
       }
 
       if (qe) {
         document.getElementById("quads-readout").innerHTML =
-          `<strong>box="${currentBox}"</strong> · p1=${fmtPt(qe.p1)} p2=${fmtPt(qe.p2)} p3=${fmtPt(qe.p3)} p4=${fmtPt(qe.p4)}`;
+          `<strong>[${activeEngine}]</strong> box="${currentBox}" · p1=${fmtPt(qe.p1)} p2=${fmtPt(qe.p2)} p3=${fmtPt(qe.p3)} p4=${fmtPt(qe.p4)}`;
       }
     }
 
@@ -1303,26 +1365,17 @@
       ptDotA.style.left = `${ptLocalA.x}px`;
       ptDotA.style.top = `${ptLocalA.y}px`;
 
-      const ptInB = convertPointFromNode(ptB, ptLocalA, ptA, { fromBox: "padding", toBox: "padding" });
+      const ptInB = runConvertPoint(ptB, ptLocalA, ptA, { fromBox: "padding", toBox: "padding" });
       ptPinB.style.left = `${ptInB.x}px`;
       ptPinB.style.top = `${ptInB.y}px`;
+      ptPinFlat.style.left = `${ptInB.x}px`;
+      ptPinFlat.style.top = `${ptInB.y}px`;
 
-      const back = convertPointFromNode(ptA, ptInB, ptB, { fromBox: "padding", toBox: "padding" });
+      const back = runConvertPoint(ptA, ptInB, ptB, { fromBox: "padding", toBox: "padding" });
       const rt = ptDelta(back, ptLocalA);
 
-      let natPart = "";
-      if (hasNative) {
-        const nat = safeNative(() => ptB.convertPointFromNode(ptLocalA, ptA, { fromBox: "padding", toBox: "padding" }));
-        if (nat.ok) {
-          ptPinNative.style.display = "block";
-          ptPinNative.style.left = `${nat.value.x}px`;
-          ptPinNative.style.top = `${nat.value.y}px`;
-          natPart = ` · vs native Δ ${ptDelta(ptInB, nat.value).toFixed(2)}px`;
-        }
-      }
-
       document.getElementById("pt-readout").innerHTML =
-        `<strong>A</strong> ${fmtPt(ptLocalA)} → <strong>B</strong> ${fmtPt(ptInB)} · round-trip Δ ${rt.toFixed(3)}px${natPart}`;
+        `<strong>[${activeEngine}]</strong> From ${fmtPt(ptLocalA)} → To ${fmtPt(ptInB)} · round-trip Δ ${rt.toFixed(3)}px`;
     }
 
     // --- Demo 3: convertRectFromNode ---
@@ -1332,21 +1385,14 @@
       rectSrc.style.width = `${rectPosA.width}px`;
       rectSrc.style.height = `${rectPosA.height}px`;
 
-      const qInB = convertRectFromNode(rectB, rectPosA, rectA, { fromBox: "padding", toBox: "padding" });
+      const qInB = runConvertRect(rectB, rectPosA, rectA, { fromBox: "padding", toBox: "padding" });
       rectBSvg.innerHTML = "";
+      rectFlatSvg.innerHTML = "";
       drawQuad(rectBSvg, qInB, "#7c3aed", "rgba(124, 58, 237, 0.14)", { showVertices: true });
-
-      let natPart = "";
-      if (hasNative) {
-        const nat = safeNative(() => rectB.convertRectFromNode(rectPosA, rectA, { fromBox: "padding", toBox: "padding" }));
-        if (nat.ok) {
-          drawQuad(rectBSvg, nat.value, "#059669", "none", { dashed: true });
-          natPart = ` · vs native Δ ${quadDelta(qInB, nat.value).toFixed(2)}px`;
-        }
-      }
+      drawQuad(rectFlatSvg, qInB, "#7c3aed", "rgba(124, 58, 237, 0.14)", { showVertices: true });
 
       document.getElementById("rect-readout").innerHTML =
-        `<strong>Rect A</strong> (${rectPosA.x.toFixed(0)}, ${rectPosA.y.toFixed(0)}, ${rectPosA.width}×${rectPosA.height}) → <strong>Quad B</strong> p1=${fmtPt(qInB.p1)} p3=${fmtPt(qInB.p3)}${natPart}`;
+        `<strong>[${activeEngine}]</strong> Rect (${rectPosA.x.toFixed(0)}, ${rectPosA.y.toFixed(0)}, ${rectPosA.width}×${rectPosA.height}) → Quad p1=${fmtPt(qInB.p1)} p3=${fmtPt(qInB.p3)}`;
     }
 
     // --- Demo 4: convertQuadFromNode ---
@@ -1355,24 +1401,24 @@
       quadASvg.innerHTML = "";
       drawQuad(quadASvg, srcQ, "#1d4ed8", "rgba(29, 78, 216, 0.11)", { showVertices: true });
 
-      const qInB = convertQuadFromNode(quadB, srcQ, quadA, { fromBox: "padding", toBox: "padding" });
+      const qInB = runConvertQuad(quadB, srcQ, quadA, { fromBox: "padding", toBox: "padding" });
       quadBSvg.innerHTML = "";
+      quadFlatSvg.innerHTML = "";
       drawQuad(quadBSvg, qInB, "#7c3aed", "rgba(124, 58, 237, 0.14)", { showVertices: true });
+      drawQuad(quadFlatSvg, qInB, "#7c3aed", "rgba(124, 58, 237, 0.14)", { showVertices: true });
 
-      const qBack = convertQuadFromNode(quadA, qInB, quadB, { fromBox: "padding", toBox: "padding" });
+      const qBack = runConvertQuad(quadA, qInB, quadB, { fromBox: "padding", toBox: "padding" });
       const rt = quadDelta(srcQ, qBack);
 
-      let natPart = "";
-      if (hasNative) {
-        const nat = safeNative(() => quadB.convertQuadFromNode(srcQ, quadA, { fromBox: "padding", toBox: "padding" }));
-        if (nat.ok) {
-          drawQuad(quadBSvg, nat.value, "#059669", "none", { dashed: true });
-          natPart = ` · vs native Δ ${quadDelta(qInB, nat.value).toFixed(2)}px`;
-        }
-      }
-
       document.getElementById("quad-readout").innerHTML =
-        `<strong>Quad B</strong> p1=${fmtPt(qInB.p1)} p2=${fmtPt(qInB.p2)} · round-trip Δ ${rt.toFixed(3)}px${natPart}`;
+        `<strong>[${activeEngine}]</strong> Quad p1=${fmtPt(qInB.p1)} p2=${fmtPt(qInB.p2)} · round-trip Δ ${rt.toFixed(3)}px`;
+    }
+
+    function renderAllDemos() {
+      renderQuadsDemo();
+      renderPointDemo();
+      renderRectDemo();
+      renderQuadDemo();
     }
 
     // --- Unified Polyfill vs Native comparison table ---
@@ -1443,7 +1489,6 @@
         rows.push({ label: "Same-origin <iframe> getBoxQuads", poly: "loading…", nat: "—", ok: true, status: "pending" });
       }
 
-      // convertPointFromNode
       const pPoly = convertPointFromNode(ptB, ptLocalA, ptA, { fromBox: "padding", toBox: "padding" });
       const pBack = convertPointFromNode(ptA, pPoly, ptB, { fromBox: "padding", toBox: "padding" });
       const pNat = safeNative(() => ptB.convertPointFromNode(ptLocalA, ptA, { fromBox: "padding", toBox: "padding" }));
@@ -1457,18 +1502,15 @@
         rows.push({ label: "convertPointFromNode", poly: fmtPt(pPoly), nat: pNat.error.name, ok: false, status: "native err" });
       }
 
-      // convertRectFromNode
       const rPoly = convertRectFromNode(rectB, rectPosA, rectA, { fromBox: "padding", toBox: "padding" });
       const rNat = safeNative(() => rectB.convertRectFromNode(rectPosA, rectA, { fromBox: "padding", toBox: "padding" }));
       addQuadCheck("convertRectFromNode", [rPoly], rNat.supported && rNat.ok ? { ...rNat, value: [rNat.value] } : rNat);
 
-      // convertQuadFromNode
       const srcQ = getSourceTrapezoid();
       const qPoly = convertQuadFromNode(quadB, srcQ, quadA, { fromBox: "padding", toBox: "padding" });
       const qNat = safeNative(() => quadB.convertQuadFromNode(srcQ, quadA, { fromBox: "padding", toBox: "padding" }));
       addQuadCheck("convertQuadFromNode", [qPoly], qNat.supported && qNat.ok ? { ...qNat, value: [qNat.value] } : qNat);
 
-      // Cross-origin sandbox guard
       let threwSecErr = false;
       try {
         assertSameOriginPath(window, sandboxFrame.contentWindow);
@@ -1484,16 +1526,9 @@
       });
 
       const passed = rows.filter(r => r.ok).length;
-      if (hasNative) {
-        document.getElementById("compare-summary").textContent =
-          `${passed}/${rows.length} matching · max Δ ${maxNativeDelta.toFixed(2)}px`;
-        runtimeTag.textContent = `Native · max Δ ${maxNativeDelta.toFixed(2)}px`;
-        runtimeTag.classList.add("has-native");
-      } else {
-        document.getElementById("compare-summary").textContent =
-          `${passed}/${rows.length} polyfill checks · native off`;
-        runtimeTag.textContent = "Polyfill only";
-      }
+      document.getElementById("compare-summary").textContent = hasNative
+        ? `${passed}/${rows.length} matching · max Δ ${maxNativeDelta.toFixed(2)}px`
+        : `${passed}/${rows.length} polyfill checks · native off`;
 
       document.getElementById("compare-tbody").innerHTML = rows.map(r => `
         <tr>
@@ -1511,10 +1546,7 @@
     }
 
     function updateAll() {
-      renderQuadsDemo();
-      renderPointDemo();
-      renderRectDemo();
-      renderQuadDemo();
+      renderAllDemos();
       runComparison();
     }
 
@@ -1528,15 +1560,6 @@
       updateAll();
     });
 
-    overlayPills.addEventListener("click", (e) => {
-      if (e.target.tagName !== "BUTTON") return;
-      overlayMode = e.target.dataset.mode;
-      for (const btn of e.currentTarget.querySelectorAll("button")) {
-        btn.classList.toggle("active", btn === e.target);
-      }
-      renderQuadsDemo();
-    });
-
     qRot.addEventListener("input", () => {
       document.getElementById("q-rot-val").textContent = `${qRot.value}°`;
       qElem.style.transform = `rotate(${qRot.value}deg)`;
@@ -1545,17 +1568,18 @@
 
     // Wire Demo 2 controls
     const handlePointMove = (e) => {
-      const stageRect = document.getElementById("pt-stage").getBoundingClientRect();
-      const stagePt = { x: e.clientX - stageRect.left, y: e.clientY - stageRect.top };
-      ptLocalA = convertPointFromNode(ptA, stagePt, document.getElementById("pt-stage"), {
-        fromBox: "padding",
-        toBox: "padding",
-      });
+      const r = ptArena.getBoundingClientRect();
+      const arenaPt = { x: e.clientX - r.left, y: e.clientY - r.top };
+      const p = runConvertPoint(ptA, arenaPt, ptArena, { fromBox: "padding", toBox: "padding" });
+      ptLocalA = {
+        x: Math.max(8, Math.min(ptA.clientWidth - 8, p.x)),
+        y: Math.max(8, Math.min(ptA.clientHeight - 8, p.y)),
+      };
       renderPointDemo();
       runComparison();
     };
-    ptA.addEventListener("pointermove", handlePointMove);
-    ptA.addEventListener("pointerdown", handlePointMove);
+    ptArena.addEventListener("pointermove", handlePointMove);
+    ptArena.addEventListener("pointerdown", handlePointMove);
 
     ptRot.addEventListener("input", () => {
       document.getElementById("pt-rot-val").textContent = `${ptRot.value}°`;
@@ -1566,23 +1590,20 @@
 
     // Wire Demo 3 controls
     const handleRectMove = (e) => {
-      const stageRect = document.getElementById("rect-stage").getBoundingClientRect();
-      const stagePt = { x: e.clientX - stageRect.left, y: e.clientY - stageRect.top };
-      const local = convertPointFromNode(rectA, stagePt, document.getElementById("rect-stage"), {
-        fromBox: "padding",
-        toBox: "padding",
-      });
+      const r = rectArena.getBoundingClientRect();
+      const arenaPt = { x: e.clientX - r.left, y: e.clientY - r.top };
+      const local = runConvertPoint(rectA, arenaPt, rectArena, { fromBox: "padding", toBox: "padding" });
       rectPosA = {
-        x: Math.max(8, Math.min(rectA.clientWidth - 84, local.x - 38)),
-        y: Math.max(28, Math.min(rectA.clientHeight - 40, local.y - 17)),
-        width: 76,
+        x: Math.max(6, Math.min(rectA.clientWidth - 78, local.x - 36)),
+        y: Math.max(6, Math.min(rectA.clientHeight - 40, local.y - 17)),
+        width: 72,
         height: 34,
       };
       renderRectDemo();
       runComparison();
     };
-    rectA.addEventListener("pointermove", handleRectMove);
-    rectA.addEventListener("pointerdown", handleRectMove);
+    rectArena.addEventListener("pointermove", handleRectMove);
+    rectArena.addEventListener("pointerdown", handleRectMove);
 
     rectRot.addEventListener("input", () => {
       document.getElementById("rect-rot-val").textContent = `${rectRot.value}°`;
