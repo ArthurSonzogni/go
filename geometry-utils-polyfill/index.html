@@ -3,153 +3,324 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CSSOM View GeometryUtils — Polyfill &amp; Security Review Justification</title>
+  <meta name="description" content="CSSOM View GeometryUtils polyfill, interactive quad demo, and security review justification for ChromeStatus 6015941766807552.">
+  <title>GeometryUtils — Polyfill &amp; Security Review</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f6f8fa;
-      --card: #ffffff;
-      --border: #d0d7de;
-      --text: #1f2328;
-      --muted: #59636e;
-      --accent: #0969da;
-      --green-bg: #dafbe1;
-      --green-fg: #116329;
-      --green-border: #82e596;
-      --amber-bg: #fff8c5;
-      --amber-fg: #7d4e00;
-      --red-bg: #ffebe9;
-      --red-fg: #cf222e;
-      --code-bg: #f6f8fa;
+      --bg: #fafaf9;
+      --surface: #ffffff;
+      --surface-2: #f5f5f3;
+      --ink: #141413;
+      --ink-2: #57534e;
+      --ink-3: #8c8780;
+      --hairline: rgba(20, 20, 19, 0.085);
+      --hairline-strong: rgba(20, 20, 19, 0.16);
+      --accent: #1d4ed8;
+      --accent-soft: rgba(29, 78, 216, 0.09);
+      --b-color: #7c3aed;
+      --text-color: #b45309;
+      --shadow-color: #be123c;
+      --frame-color: #15803d;
+      --ok: #15803d;
+      --ok-bg: rgba(21, 128, 61, 0.09);
+      --err: #dc2626;
+      --err-bg: rgba(220, 38, 38, 0.09);
+      --sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
 
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: var(--text);
-      background: var(--bg);
       margin: 0;
-      padding: 24px 16px 64px;
-      line-height: 1.55;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
     }
 
     main {
-      max-width: 980px;
+      max-width: 960px;
       margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    a {
+      color: var(--ink);
+      text-decoration: none;
+      text-underline-offset: 3px;
+      transition: color 120ms ease;
+    }
+
+    a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.86em;
+      color: var(--ink);
+    }
+
+    /* Header */
+    header {
+      margin-bottom: 24px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px 24px;
+      margin-bottom: 10px;
     }
 
     h1 {
-      margin: 0 0 8px;
-      font-size: 1.75rem;
-      line-height: 1.25;
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
     }
 
-    h2 {
-      margin: 0 0 12px;
-      font-size: 1.2rem;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 6px;
-    }
-
-    h3 {
-      margin: 14px 0 6px;
-      font-size: 1rem;
-    }
-
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.88em;
-      background: var(--code-bg);
-      padding: 1px 5px;
-      border-radius: 4px;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 20px;
-      margin-bottom: 20px;
-    }
-
-    .meta-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 16px;
-      font-size: 0.9rem;
-      color: var(--muted);
-      margin-bottom: 16px;
-    }
-
-    .verdict {
-      background: var(--green-bg);
-      border: 1px solid var(--green-border);
-      color: var(--green-fg);
-      border-radius: 6px;
-      padding: 12px 16px;
-      margin-top: 12px;
-    }
-
-    .verdict strong { font-size: 1rem; }
-
-    .controls {
+    .refs {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px 20px;
-      padding: 12px 14px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      margin-bottom: 14px;
-      font-size: 0.9rem;
+      gap: 6px 14px;
+      font-size: 12.5px;
+      color: var(--ink-2);
     }
 
-    .controls label {
+    .refs a {
+      color: var(--ink-2);
+    }
+
+    .refs a:hover {
+      color: var(--ink);
+    }
+
+    .refs .sep {
+      color: var(--hairline-strong);
+      user-select: none;
+    }
+
+    .summary-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      color: var(--ink-2);
+      font-size: 13.5px;
+    }
+
+    .verdict-chip {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-weight: 500;
+      padding: 2px 9px 2px 7px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
     }
 
-    .pill-group {
-      display: inline-flex;
-      border: 1px solid var(--border);
-      border-radius: 6px;
+    .verdict-chip::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Section labels */
+    .section {
+      margin-top: 32px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-3);
+    }
+
+    .section-meta {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Interactive Stage */
+    .stage-shell {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.025), 0 12px 32px -18px rgba(0, 0, 0, 0.08);
       overflow: hidden;
-      background: #fff;
     }
 
-    .pill-group button {
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 18px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--surface);
+    }
+
+    .toolbar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 18px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+    }
+
+    .segmented button {
+      appearance: none;
       border: 0;
       background: transparent;
-      padding: 5px 10px;
-      font-size: 0.85rem;
+      color: var(--ink-2);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 6px;
       cursor: pointer;
-      color: var(--text);
-      border-right: 1px solid var(--border);
+      transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
     }
 
-    .pill-group button:last-child { border-right: 0; }
-    .pill-group button.active {
-      background: var(--accent);
-      color: #fff;
-      font-weight: 600;
+    .segmented button:hover {
+      color: var(--ink);
     }
 
-    /* Interactive Demo Stage */
-    #stage-wrap {
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .slider-ctl {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .slider-ctl .lbl {
+      font-family: var(--mono);
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .slider-ctl .val {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-2);
+      width: 34px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 84px;
+      height: 18px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 2px;
+      border-radius: 99px;
+      background: var(--hairline-strong);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      margin-top: -5px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 2px solid var(--surface);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform 120ms ease;
+    }
+
+    input[type="range"]:hover::-webkit-slider-thumb {
+      transform: scale(1.15);
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 2px;
+      border-radius: 99px;
+      background: var(--hairline-strong);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 2px solid var(--surface);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    .runtime-tag {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .runtime-tag.has-native {
+      color: var(--ok);
+    }
+
+    #stage {
       position: relative;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background:
-        radial-gradient(#d8dee4 1px, transparent 1px) 0 0 / 16px 16px,
-        #fafbfc;
-      padding: 28px 20px;
-      min-height: 360px;
+      padding: 34px 28px;
+      background: #fcfcfb;
       overflow: hidden;
     }
 
@@ -163,353 +334,632 @@
     }
 
     .stage-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 28px;
-      align-items: center;
       position: relative;
       z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px 32px;
+      align-items: center;
     }
 
-    .demo-node {
-      background: #fff;
-      border: 4px solid #0969da;
+    @media (max-width: 680px) {
+      .stage-grid {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+      #stage {
+        padding: 24px 16px;
+      }
+    }
+
+    .specimen-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 108px;
+    }
+
+    .demo-box {
+      width: 100%;
+      max-width: 260px;
+      background: var(--surface);
       padding: 14px 16px;
-      margin: 14px;
-      border-radius: 4px;
-      cursor: crosshair;
+      margin: 12px;
+      border: 2px solid var(--hairline-strong);
+      border-radius: 6px;
       user-select: none;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      transition: box-shadow 150ms ease;
     }
 
     #box-a {
-      border-color: #0969da;
-      transform: rotate(-11deg) scale(1.02);
+      border-color: rgba(29, 78, 216, 0.45);
+      transform: rotate(-10deg) scale(1.02);
+      cursor: crosshair;
+    }
+
+    #box-a:hover {
+      box-shadow: 0 8px 24px -12px rgba(29, 78, 216, 0.28);
     }
 
     #box-b {
-      border-color: #8250df;
-      transform: rotate(9deg) skewX(-6deg);
+      border-color: rgba(124, 58, 237, 0.45);
+      transform: rotate(8deg) skewX(-6deg);
     }
 
-    .demo-node small {
-      display: block;
-      color: var(--muted);
-      font-size: 0.78rem;
+    .box-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .box-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .box-hint {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .box-sub {
       margin-top: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
     }
 
-    .text-card {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 12px 14px;
-      font-size: 0.92rem;
+    .inline-shadow-pair {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: flex-start;
+      padding: 4px 6px;
+    }
+
+    .inline-sample {
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--ink-2);
+      max-width: 310px;
     }
 
     #frag-inline {
-      background: rgba(255, 211, 61, 0.25);
-      padding: 1px 3px;
+      color: var(--ink);
+      background: rgba(180, 83, 9, 0.08);
+      padding: 1px 2px;
+      border-radius: 2px;
+    }
+
+    #shadow-host {
+      display: inline-block;
+    }
+
+    .iframe-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
     }
 
     #same-origin-frame {
       width: 100%;
-      height: 112px;
-      border: 3px solid #1a7f37;
+      max-width: 280px;
+      height: 92px;
+      border: 1px solid rgba(21, 128, 61, 0.35);
       border-radius: 6px;
-      background: #fff;
-      transform: rotate(-3deg);
+      background: var(--surface);
+      transform: rotate(-2.5deg);
     }
 
     #sandbox-frame {
       display: none;
     }
 
-    #shadow-host {
-      display: block;
-    }
-
-    .readout {
-      margin-top: 12px;
-      padding: 10px 14px;
-      background: var(--code-bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.82rem;
-      white-space: pre-wrap;
-      color: var(--text);
-    }
-
-    .legend {
+    .telemetry {
       display: flex;
       flex-wrap: wrap;
-      gap: 14px;
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 10px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding: 9px 14px;
+      border-top: 1px solid var(--hairline);
+      background: var(--surface);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
     }
 
-    .swatch {
-      display: inline-block;
-      width: 11px;
-      height: 11px;
+    .telemetry strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .key {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--sans);
+      font-size: 11.5px;
+      color: var(--ink-3);
+    }
+
+    .key span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
       border-radius: 2px;
-      vertical-align: -1px;
-      margin-right: 5px;
+      display: inline-block;
+    }
+
+    /* Checks Grid */
+    .checks-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    @media (max-width: 680px) {
+      .checks-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 13px;
+    }
+
+    .check-row:nth-child(odd) {
+      border-right: 1px solid var(--hairline);
+    }
+
+    @media (max-width: 680px) {
+      .check-row:nth-child(odd) {
+        border-right: 0;
+      }
+    }
+
+    .check-row:last-child,
+    .check-row:nth-last-child(2):nth-child(odd) {
+      border-bottom: 0;
+    }
+
+    .check-row:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+      border-right: 0;
+    }
+
+    @media (max-width: 680px) {
+      .check-row:nth-last-child(2):nth-child(odd) {
+        border-bottom: 1px solid var(--hairline);
+      }
+      .check-row:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    .check-name {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--ink);
+      min-width: 0;
+    }
+
+    .check-mark {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .check-mark.pass {
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+
+    .check-mark.fail {
+      background: var(--err-bg);
+      color: var(--err);
+    }
+
+    .check-val {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Gaps Table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      overflow-x: auto;
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.9rem;
+      font-size: 13px;
     }
 
     th, td {
       text-align: left;
-      padding: 9px 10px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--hairline);
+      vertical-align: baseline;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
     }
 
     th {
-      background: var(--bg);
-      font-weight: 600;
-      font-size: 0.84rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-3);
+      background: var(--surface-2);
     }
 
-    .badge {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 12px;
-      font-size: 0.78rem;
-      font-weight: 600;
+    td:first-child {
+      font-weight: 500;
+      color: var(--ink);
       white-space: nowrap;
     }
 
-    .badge-pass { background: var(--green-bg); color: var(--green-fg); }
-    .badge-fail { background: var(--red-bg); color: var(--red-fg); }
-    .badge-info { background: #ddf4ff; color: #0550ae; }
-    .badge-warn { background: var(--amber-bg); color: var(--amber-fg); }
-
-    pre.source-box {
-      margin: 10px 0 0;
-      padding: 14px;
-      background: var(--code-bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      overflow-x: auto;
-      max-height: 420px;
-      font-size: 0.8rem;
-      line-height: 1.45;
+    td:nth-child(2) {
+      color: var(--ink-2);
     }
 
-    .btn-row {
-      display: flex;
-      gap: 10px;
+    td:nth-child(3) {
+      white-space: nowrap;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .sec-pill {
+      display: inline-flex;
       align-items: center;
-      margin-bottom: 8px;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ok);
+    }
+
+    .sec-pill.mitigated {
+      color: var(--accent);
+    }
+
+    /* Code Viewer */
+    .code-shell {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .code-bar {
+      display: flex;
       flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--surface-2);
+    }
+
+    .code-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .code-size {
+      color: var(--ink-3);
+      font-size: 11.5px;
+    }
+
+    .actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .btn {
-      display: inline-block;
-      padding: 6px 12px;
-      font-size: 0.85rem;
-      font-weight: 500;
-      border: 1px solid var(--border);
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
       border-radius: 6px;
-      background: #fff;
-      color: var(--text);
+      border: 1px solid var(--hairline-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
     }
 
-    .btn:hover { background: var(--bg); text-decoration: none; }
+    .btn:hover {
+      background: var(--surface-2);
+      border-color: rgba(20, 20, 19, 0.28);
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .code-scroll {
+      max-height: 360px;
+      overflow: auto;
+      transition: max-height 220ms ease;
+      background: var(--surface);
+    }
+
+    .code-scroll.expanded {
+      max-height: none;
+    }
+
+    pre.code {
+      margin: 0;
+      padding: 14px 0;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.62;
+      tab-size: 2;
+      counter-reset: line;
+    }
+
+    pre.code .line {
+      display: block;
+      padding: 0 18px 0 54px;
+      position: relative;
+      white-space: pre;
+    }
+
+    pre.code .line::before {
+      counter-increment: line;
+      content: counter(line);
+      position: absolute;
+      left: 0;
+      width: 38px;
+      text-align: right;
+      color: #c2bdb6;
+      user-select: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Syntax tokens — restrained editorial light palette */
+    .tok-com { color: #8c8780; font-style: italic; }
+    .tok-kw  { color: #9a3412; font-weight: 500; }
+    .tok-str { color: #166534; }
+    .tok-num { color: #1d4ed8; }
+    .tok-bi  { color: #6d28d9; }
+    .tok-fn  { color: #0f4c81; }
+    .tok-op  { color: #78716c; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
   </style>
 </head>
 <body>
   <main>
-    <section class="card">
-      <h1>CSSOM View <code>GeometryUtils</code> — Polyfill &amp; Security Justification</h1>
-      <div class="meta-links">
-        <span><strong>ChromeStatus:</strong> <a href="https://chromestatus.com/feature/6015941766807552?gate=6206251381293056">6015941766807552 (Security Ship Gate)</a></span>
-        <span><strong>Spec:</strong> <a href="https://drafts.csswg.org/cssom-view/#the-geometryutils-interface">CSSOM View GeometryUtils</a></span>
-        <span><strong>Cross-Origin Fix:</strong> <a href="https://github.com/w3c/csswg-drafts/issues/14170">csswg-drafts#14170</a> / <a href="https://github.com/w3c/csswg-drafts/pull/14131">#14131</a></span>
-        <span><strong>Blink:</strong> <a href="https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/renderer/core/dom/geometry_utils.cc">geometry_utils.cc</a></span>
+    <header>
+      <div class="top-bar">
+        <h1>GeometryUtils</h1>
+        <nav class="refs" aria-label="References">
+          <a href="https://chromestatus.com/feature/6015941766807552?gate=6206251381293056">ChromeStatus</a>
+          <span class="sep">/</span>
+          <a href="https://drafts.csswg.org/cssom-view/#the-geometryutils-interface">Spec</a>
+          <span class="sep">/</span>
+          <a href="https://github.com/w3c/csswg-drafts/issues/14170">csswg#14170</a>
+          <span class="sep">/</span>
+          <a href="https://github.com/w3c/csswg-drafts/pull/14131">PR #14131</a>
+          <span class="sep">/</span>
+          <a href="https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/renderer/core/dom/geometry_utils.cc">geometry_utils.cc</a>
+        </nav>
       </div>
-      <p>
-        This page demonstrates that the CSSOM View <code>GeometryUtils</code> API
-        (<code>getBoxQuads()</code>, <code>convertQuadFromNode()</code>,
-        <code>convertRectFromNode()</code>, <code>convertPointFromNode()</code>) is
-        <strong>almost entirely polyfillable</strong> using pre-existing web platform APIs
-        (<code>getBoundingClientRect()</code>, <code>getClientRects()</code>,
-        <code>Range</code>, <code>getComputedStyle()</code>, and <code>DOMMatrix</code>),
-        and documents the exact gaps a JS polyfill cannot reproduce.
-      </p>
-      <div class="verdict">
-        <strong>Security Review Verdict: LGTM (No new cross-origin capability).</strong>
-        <div style="margin-top:4px;font-size:0.92rem;">
-          The one non-polyfillable cross-origin risk — an <code>origin-a → origin-b → origin-a</code>
-          nested iframe layout leak (<a href="https://github.com/w3c/csswg-drafts/issues/14170">#14170</a>) —
-          is blocked in both the specification (<a href="https://github.com/w3c/csswg-drafts/pull/14131">#14131</a>)
-          and Blink (<code>Frame::IsFrameTreePathSameOrigin</code> checks strict
-          <code>SecurityOrigin::IsSameOriginWith</code> for every frame along the path through the common ancestor
-          and throws <code>SecurityError</code>). Every remaining polyfill gap is strictly same-document.
+      <div class="summary-line">
+        <span class="verdict-chip">Security LGTM</span>
+        <span>Polyfillable via existing DOM APIs; <code>A → B → A</code> iframe leaks blocked by Blink (<code>IsFrameTreePathSameOrigin</code> → <code>SecurityError</code>).</span>
+      </div>
+    </header>
+
+    <section class="stage-shell" aria-label="Interactive GeometryUtils demo">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="segmented" id="box-pills" role="group" aria-label="CSS box type">
+            <button type="button" data-box="content">content</button>
+            <button type="button" data-box="padding">padding</button>
+            <button type="button" data-box="border" class="active">border</button>
+            <button type="button" data-box="margin">margin</button>
+          </div>
+          <label class="slider-ctl">
+            <span class="lbl">A</span>
+            <input id="rot-a" type="range" min="-35" max="35" value="-10" aria-label="Rotate Box A">
+            <span class="val" id="rot-a-val">-10°</span>
+          </label>
+          <label class="slider-ctl">
+            <span class="lbl">B</span>
+            <input id="rot-b" type="range" min="-35" max="35" value="8" aria-label="Rotate Box B">
+            <span class="val" id="rot-b-val">8°</span>
+          </label>
         </div>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>1. Live Interactive Demo</h2>
-      <div class="controls">
-        <label>
-          Box type:
-          <span class="pill-group" id="box-pills">
-            <button data-box="content">content</button>
-            <button data-box="padding">padding</button>
-            <button data-box="border" class="active">border</button>
-            <button data-box="margin">margin</button>
-          </span>
-        </label>
-        <label>
-          Box A rotate:
-          <input id="rot-a" type="range" min="-45" max="45" value="-11">
-          <span id="rot-a-val">-11°</span>
-        </label>
-        <label>
-          Box B rotate:
-          <input id="rot-b" type="range" min="-45" max="45" value="9">
-          <span id="rot-b-val">9°</span>
-        </label>
-        <span id="native-badge" class="badge badge-info">Checking native support...</span>
+        <span id="runtime-tag" class="runtime-tag">Polyfill</span>
       </div>
 
-      <div id="stage-wrap">
+      <div id="stage">
         <svg id="overlay" aria-hidden="true"></svg>
         <div class="stage-grid">
-          <div id="box-a" class="demo-node">
-            <strong>Box A (transformed)</strong>
-            <small>Hover or click here — converts pointer via <code>convertPointFromNode()</code> into Box B's local space.</small>
+          <div class="specimen-cell">
+            <div id="box-a" class="demo-box">
+              <div class="box-head">
+                <span class="box-title">Box A</span>
+                <span class="box-hint">move cursor</span>
+              </div>
+              <div class="box-sub" id="box-a-coords">local (60.0, 28.0)</div>
+            </div>
           </div>
 
-          <div id="box-b" class="demo-node">
-            <strong>Box B (rotated + skewed)</strong>
-            <small>Target coordinate space for live point/quad conversion from Box A.</small>
+          <div class="specimen-cell">
+            <div id="box-b" class="demo-box">
+              <div class="box-head">
+                <span class="box-title">Box B</span>
+                <span class="box-hint">skewed</span>
+              </div>
+              <div class="box-sub" id="box-b-coords">mapped —</div>
+            </div>
           </div>
 
-          <div class="text-card">
-            <strong>Fragmented Text &amp; Inline</strong><br>
-            <span id="frag-inline">Wrapped multi-line inline text spans several line boxes measured via <code>Text.getBoxQuads()</code>.</span>
+          <div class="specimen-cell">
+            <div class="inline-shadow-pair">
+              <div class="inline-sample">
+                <span id="frag-inline">Wrapped inline text splits into per-line quads via Text.getBoxQuads().</span>
+              </div>
+              <div id="shadow-host"></div>
+            </div>
           </div>
 
-          <div class="text-card">
-            <strong>Open Shadow DOM</strong>
-            <div id="shadow-host"></div>
-          </div>
-
-          <div class="text-card">
-            <strong>Same-origin <code>&lt;iframe&gt;</code></strong>
-            <iframe id="same-origin-frame" title="Same-origin iframe demo" srcdoc='<!DOCTYPE html>
-              <style>
-                body { margin: 10px; font-family: system-ui, sans-serif; font-size: 13px; background: #f6fff8; }
-                #inner-target {
-                  display: inline-block; padding: 8px 10px; border: 3px solid #1a7f37;
-                  background: #fff; transform: rotate(5deg);
-                }
-              </style>
-              <div id="inner-target">Inner iframe node</div>
-            '></iframe>
+          <div class="specimen-cell">
+            <div class="iframe-wrap">
+              <iframe id="same-origin-frame" title="Same-origin iframe" srcdoc='<!DOCTYPE html>
+                <style>
+                  body { margin: 0; height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #fbfdfb; }
+                  #inner-target {
+                    padding: 7px 12px; border: 1.5px solid #15803d; border-radius: 5px;
+                    background: #fff; color: #141413; font-size: 12px; font-weight: 500;
+                    transform: rotate(4deg);
+                  }
+                </style>
+                <div id="inner-target">Same-origin iframe</div>
+              '></iframe>
+            </div>
           </div>
         </div>
         <iframe id="sandbox-frame" sandbox="allow-scripts" title="Sandboxed opaque-origin iframe" srcdoc="<div>opaque</div>"></iframe>
       </div>
 
-      <div class="legend">
-        <span><span class="swatch" style="background:#0969da"></span>Box A quad</span>
-        <span><span class="swatch" style="background:#8250df"></span>Box B quad</span>
-        <span><span class="swatch" style="background:#bf8700"></span>Text fragments</span>
-        <span><span class="swatch" style="background:#cf222e"></span>Open Shadow DOM quad</span>
-        <span><span class="swatch" style="background:#1a7f37"></span>Same-origin iframe inner quad</span>
-        <span><span class="swatch" style="background:#d1242f;border-radius:50%"></span>Converted point (A → B)</span>
+      <div class="telemetry">
+        <div id="readout">A (60.0, 28.0) → B —</div>
+        <div class="key">
+          <span><i class="dot" style="background:var(--accent)"></i>A</span>
+          <span><i class="dot" style="background:var(--b-color)"></i>B</span>
+          <span><i class="dot" style="background:var(--text-color)"></i>Text</span>
+          <span><i class="dot" style="background:var(--shadow-color)"></i>Shadow</span>
+          <span><i class="dot" style="background:var(--frame-color)"></i>Iframe</span>
+        </div>
       </div>
-
-      <div id="readout" class="readout">Hover or click on Box A to run live convertPointFromNode()...</div>
     </section>
 
-    <section class="card">
-      <h2>2. Automated Verification (Polyfill Self-Test &amp; Native Comparison)</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Check</th>
-            <th>Result</th>
-            <th>Details</th>
-          </tr>
-        </thead>
-        <tbody id="test-tbody"></tbody>
-      </table>
-    </section>
-
-    <section class="card">
-      <h2>3. Polyfill Gaps &amp; Security Impact</h2>
-      <p style="margin-top:0;color:var(--muted);">
-        Everything below is where a pure-JavaScript polyfill either approximates or cannot match the browser engine directly — and why none of these gaps introduce a new security boundary violation.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:24%">Gap</th>
-            <th style="width:38%">Why a JS polyfill cannot implement it exactly</th>
-            <th style="width:38%">Security / Privacy impact</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong><code>CSSPseudoElement</code> boxes</strong><br>(<code>::before</code>, <code>::after</code>, <code>::marker</code>)</td>
-            <td><code>getClientRects()</code> and <code>getBoundingClientRect()</code> do not exist on <code>CSSPseudoElement</code>; JS can only read <code>getComputedStyle(el, "::before")</code>, which lacks exact post-layout placement and fragmentation.</td>
-            <td><span class="badge badge-pass">No new boundary</span><br>Strictly same-document. Page script already controls the DOM and CSS generating the pseudo-element.</td>
-          </tr>
-          <tr>
-            <td><strong>Transformed multi-line inline fragments</strong></td>
-            <td><code>Element.getClientRects()</code> and <code>Range.getClientRects()</code> return axis-aligned bounding boxes for each fragment rather than rotated/skewed 4-corner quads.</td>
-            <td><span class="badge badge-pass">No new boundary</span><br>Strictly same-document rendering precision.</td>
-          </tr>
-          <tr>
-            <td><strong>Closed Shadow DOM</strong></td>
-            <td>Walking up from a node inside a closed shadow root stops at the <code>ShadowRoot</code> (its <code>.host</code> is only accessible if code inside the shadow root shares it, or via internal layout).</td>
-            <td><span class="badge badge-pass">No new boundary</span><br>Same-origin / same JS realm. <code>GeometryUtils</code> requires an existing reference to the node and does not expose or traverse into closed shadow trees.</td>
-          </tr>
-          <tr>
-            <td><strong>3D <code>perspective</code> / <code>preserve-3d</code>, SVG <code>viewBox</code>, CSS <code>zoom</code>, multi-col</strong></td>
-            <td>Reproducing Blink's full projective 3D layout, SVG coordinate transforms, and fragmentation rules in JS is fragile and slow (which is the motivation for the native API).</td>
-            <td><span class="badge badge-pass">No new boundary</span><br>Same-document layout math already computed from page-authored CSS/DOM.</td>
-          </tr>
-          <tr>
-            <td><strong><code>A → B → A</code> cross-origin intermediate iframe</strong></td>
-            <td>A JS polyfill cannot cross <code>origin-b</code> because SOP blocks accessing <code>B</code>'s DOM or <code>frameElement</code>. A naive native engine implementation walking layout trees across frames <em>would</em> leak <code>B</code>'s scroll/layout/transforms to <code>A</code>.</td>
-            <td><span class="badge badge-info">Mitigated in spec &amp; Blink</span><br>Fixed in <a href="https://github.com/w3c/csswg-drafts/issues/14170">#14170</a> / <a href="https://github.com/w3c/csswg-drafts/pull/14131">#14131</a>. Blink's <code>CheckSameOriginPath()</code> calls <code>Frame::IsFrameTreePathSameOrigin()</code> (strict <code>IsSameOriginWith</code> across all frames to the common ancestor) and throws <code>SecurityError</code>.</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="card">
-      <h2>4. Polyfill Library (<code>geometry-utils-polyfill.js</code>)</h2>
-      <div class="btn-row">
-        <a class="btn" href="./geometry-utils-polyfill.js" download>Download geometry-utils-polyfill.js</a>
-        <a class="btn" href="./geometry-utils-polyfill.js" target="_blank" rel="noopener">Open raw JS</a>
-        <button class="btn" id="copy-src-btn" type="button">Copy source</button>
+    <section class="section" aria-labelledby="checks-heading">
+      <div class="section-head">
+        <h2 id="checks-heading">Live checks</h2>
+        <span class="section-meta" id="checks-summary">Running…</span>
       </div>
-      <p style="margin:6px 0;font-size:0.88rem;color:var(--muted);">
-        Usage: <code>import { installGeometryUtilsPolyfill } from './geometry-utils-polyfill.js'; installGeometryUtilsPolyfill();</code>
-      </p>
-      <details>
-        <summary style="cursor:pointer;font-weight:600;font-size:0.9rem;">Inspect full polyfill source</summary>
-        <pre id="source-view" class="source-box">Loading geometry-utils-polyfill.js...</pre>
-      </details>
+      <div class="checks-grid" id="checks-grid"></div>
+    </section>
+
+    <section class="section" aria-labelledby="gaps-heading">
+      <div class="section-head">
+        <h2 id="gaps-heading">Polyfill gaps</h2>
+        <span class="section-meta">0 new cross-origin capabilities</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Gap</th>
+              <th>Why JS cannot replicate it</th>
+              <th>Security</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>CSSPseudoElement</code></td>
+              <td>No <code>getClientRects()</code> on <code>::before</code> / <code>::after</code> / <code>::marker</code>.</td>
+              <td><span class="sec-pill">Same-document</span></td>
+            </tr>
+            <tr>
+              <td>Transformed inline fragments</td>
+              <td><code>getClientRects()</code> returns axis-aligned boxes, not rotated quads.</td>
+              <td><span class="sec-pill">Same-document</span></td>
+            </tr>
+            <tr>
+              <td>Closed Shadow DOM</td>
+              <td>Host traversal stops at a closed <code>ShadowRoot</code>.</td>
+              <td><span class="sec-pill">Same-realm; needs node ref</span></td>
+            </tr>
+            <tr>
+              <td>3D / SVG / <code>zoom</code> / multi-col</td>
+              <td>Full projective and fragmentation math is fragile in JS.</td>
+              <td><span class="sec-pill">Same-document</span></td>
+            </tr>
+            <tr>
+              <td><code>A → B → A</code> iframe</td>
+              <td>SOP blocks JS across <code>origin-b</code>; naive layout walk would leak <code>B</code>.</td>
+              <td><span class="sec-pill mitigated">Blocked (#14131 → SecurityError)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="lib-heading">
+      <div class="section-head">
+        <h2 id="lib-heading">Library</h2>
+        <span class="section-meta"><code>import { installGeometryUtilsPolyfill } from './geometry-utils-polyfill.js'</code></span>
+      </div>
+      <div class="code-shell">
+        <div class="code-bar">
+          <div class="code-meta">
+            <span>geometry-utils-polyfill.js</span>
+            <span class="code-size" id="code-size"></span>
+          </div>
+          <div class="actions">
+            <button class="btn" id="copy-src-btn" type="button">Copy</button>
+            <a class="btn" href="./geometry-utils-polyfill.js" download>Download</a>
+            <a class="btn" href="./geometry-utils-polyfill.js" target="_blank" rel="noopener">Raw</a>
+            <button class="btn" id="expand-btn" type="button">Expand</button>
+          </div>
+        </div>
+        <div class="code-scroll" id="code-scroll">
+          <pre class="code" id="source-view"><span class="line">Loading…</span></pre>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -523,111 +973,79 @@
     } from "./geometry-utils-polyfill.js";
 
     const hasNative = typeof Element.prototype.getBoxQuads === "function";
-    const nativeBadge = document.getElementById("native-badge");
-    nativeBadge.textContent = hasNative
-      ? "Native GeometryUtils detected (comparing polyfill vs native)"
-      : "No native GeometryUtils in this browser (running polyfill)";
-    nativeBadge.className = hasNative ? "badge badge-pass" : "badge badge-info";
 
-    // Build open Shadow DOM demo node
+    // Open Shadow DOM specimen
     const shadowHost = document.getElementById("shadow-host");
     const shadowRoot = shadowHost.attachShadow({ mode: "open" });
     shadowRoot.innerHTML = `
       <style>
         .sh-box {
-          display: inline-block; margin-top: 8px; padding: 8px 12px;
-          border: 3px solid #cf222e; background: #fff5f5;
-          font-size: 0.85rem; transform: rotate(6deg);
+          display: inline-block;
+          padding: 6px 11px;
+          border: 1.5px solid rgba(190, 18, 60, 0.45);
+          border-radius: 5px;
+          background: #fff;
+          color: #141413;
+          font-family: Inter, system-ui, sans-serif;
+          font-size: 12px;
+          font-weight: 500;
+          transform: rotate(3.5deg);
         }
       </style>
-      <div class="sh-box" id="shadow-box">Open Shadow DOM box</div>
+      <div class="sh-box" id="shadow-box">Open Shadow DOM</div>
     `;
     const shadowBox = shadowRoot.getElementById("shadow-box");
 
-    const stage = document.getElementById("stage-wrap");
+    const stage = document.getElementById("stage");
     const svg = document.getElementById("overlay");
     const boxA = document.getElementById("box-a");
     const boxB = document.getElementById("box-b");
+    const boxACoords = document.getElementById("box-a-coords");
+    const boxBCoords = document.getElementById("box-b-coords");
     const fragInline = document.getElementById("frag-inline");
     const sameOriginFrame = document.getElementById("same-origin-frame");
     const sandboxFrame = document.getElementById("sandbox-frame");
     const readout = document.getElementById("readout");
+    const runtimeTag = document.getElementById("runtime-tag");
     const rotA = document.getElementById("rot-a");
     const rotB = document.getElementById("rot-b");
 
     let currentBox = "border";
-    let lastPointInA = { x: 60, y: 30 };
+    let lastPointInA = { x: 60, y: 28 };
 
-    function quadToSvgPoints(q) {
-      return `${q.p1.x},${q.p1.y} ${q.p2.x},${q.p2.y} ${q.p3.x},${q.p3.y} ${q.p4.x},${q.p4.y}`;
+    const NS = "http://www.w3.org/2000/svg";
+
+    function svgEl(tag, attrs) {
+      const el = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+      return el;
     }
 
-    function drawPolygon(q, stroke, fill, dashed = false) {
-      const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-      poly.setAttribute("points", quadToSvgPoints(q));
-      poly.setAttribute("stroke", stroke);
-      poly.setAttribute("stroke-width", "2");
-      poly.setAttribute("fill", fill);
-      if (dashed) poly.setAttribute("stroke-dasharray", "5,3");
-      svg.appendChild(poly);
-    }
-
-    function drawMarker(pt, color) {
-      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      c.setAttribute("cx", pt.x);
-      c.setAttribute("cy", pt.y);
-      c.setAttribute("r", "5");
-      c.setAttribute("fill", color);
-      c.setAttribute("stroke", "#fff");
-      c.setAttribute("stroke-width", "2");
-      g.appendChild(c);
-      svg.appendChild(g);
-    }
-
-    function fmtPt(p) {
-      return `(${p.x.toFixed(1)}, ${p.y.toFixed(1)})`;
-    }
-
-    function renderOverlay() {
-      svg.innerHTML = "";
-
-      const qa = getBoxQuads(boxA, { box: currentBox, relativeTo: stage })[0];
-      const qb = getBoxQuads(boxB, { box: currentBox, relativeTo: stage })[0];
-      if (qa) drawPolygon(qa, "#0969da", "rgba(9,105,218,0.10)");
-      if (qb) drawPolygon(qb, "#8250df", "rgba(130,80,223,0.10)");
-
-      // Text node fragments
-      const textNode = fragInline.firstChild;
-      if (textNode && textNode.nodeType === 3) {
-        for (const tq of getBoxQuads(textNode, { relativeTo: stage })) {
-          drawPolygon(tq, "#bf8700", "rgba(191,135,0,0.14)");
+    function drawQuad(q, stroke, fill, showVertices = false) {
+      const pts = `${q.p1.x},${q.p1.y} ${q.p2.x},${q.p2.y} ${q.p3.x},${q.p3.y} ${q.p4.x},${q.p4.y}`;
+      svg.appendChild(svgEl("polygon", {
+        points: pts,
+        stroke,
+        "stroke-width": 1.5,
+        fill,
+        "vector-effect": "non-scaling-stroke",
+      }));
+      if (showVertices) {
+        for (const p of [q.p1, q.p2, q.p3, q.p4]) {
+          svg.appendChild(svgEl("circle", {
+            cx: p.x,
+            cy: p.y,
+            r: 2.5,
+            fill: "#fff",
+            stroke,
+            "stroke-width": 1.5,
+          }));
         }
       }
+    }
 
-      // Open Shadow DOM quad
-      const sq = getBoxQuads(shadowBox, { box: currentBox, relativeTo: stage })[0];
-      if (sq) drawPolygon(sq, "#cf222e", "rgba(207,34,46,0.12)");
-
-      // Same-origin iframe inner element quad
-      const innerEl = sameOriginFrame.contentDocument?.getElementById("inner-target");
-      if (innerEl) {
-        const fq = getBoxQuads(innerEl, { box: currentBox, relativeTo: stage })[0];
-        if (fq) drawPolygon(fq, "#1a7f37", "rgba(26,127,55,0.14)");
-      }
-
-      // Convert lastPointInA from Box A -> Box B, and also plot both on stage
-      const ptInB = convertPointFromNode(boxB, lastPointInA, boxA, { fromBox: currentBox, toBox: currentBox });
-      const ptAStage = convertPointFromNode(stage, lastPointInA, boxA, { fromBox: currentBox, toBox: "border" });
-      const ptBStage = convertPointFromNode(stage, ptInB, boxB, { fromBox: currentBox, toBox: "border" });
-      drawMarker(ptAStage, "#0969da");
-      drawMarker(ptBStage, "#d1242f");
-
-      readout.textContent =
-        `box="${currentBox}" | Box A local ${fmtPt(lastPointInA)}` +
-        ` -> Box B local ${fmtPt(ptInB)}` +
-        ` | Round-trip delta: ${Math.hypot(ptAStage.x - ptBStage.x, ptAStage.y - ptBStage.y).toFixed(3)}px\n` +
-        (qa ? `Box A quad (rel. stage): p1=${fmtPt(qa.p1)} p2=${fmtPt(qa.p2)} p3=${fmtPt(qa.p3)} p4=${fmtPt(qa.p4)}` : "");
+    function fmt(n) {
+      return n.toFixed(1);
     }
 
     function maxQuadDelta(q1, q2) {
@@ -639,92 +1057,131 @@
       );
     }
 
-    function runSelfTests() {
+    function renderOverlay() {
+      svg.innerHTML = "";
+
+      const qa = getBoxQuads(boxA, { box: currentBox, relativeTo: stage })[0];
+      const qb = getBoxQuads(boxB, { box: currentBox, relativeTo: stage })[0];
+      if (qa) drawQuad(qa, "#1d4ed8", "rgba(29, 78, 216, 0.06)", true);
+      if (qb) drawQuad(qb, "#7c3aed", "rgba(124, 58, 237, 0.06)", true);
+
+      const textNode = fragInline.firstChild;
+      if (textNode && textNode.nodeType === 3) {
+        for (const tq of getBoxQuads(textNode, { relativeTo: stage })) {
+          drawQuad(tq, "#b45309", "rgba(180, 83, 9, 0.08)");
+        }
+      }
+
+      const sq = getBoxQuads(shadowBox, { box: currentBox, relativeTo: stage })[0];
+      if (sq) drawQuad(sq, "#be123c", "rgba(190, 18, 60, 0.06)");
+
+      const innerEl = sameOriginFrame.contentDocument?.getElementById("inner-target");
+      if (innerEl) {
+        const fq = getBoxQuads(innerEl, { box: currentBox, relativeTo: stage })[0];
+        if (fq) drawQuad(fq, "#15803d", "rgba(21, 128, 61, 0.08)");
+      }
+
+      // Live point conversion A -> B, with origin rays so the coordinate transform is self-evident
+      const ptInB = convertPointFromNode(boxB, lastPointInA, boxA, { fromBox: currentBox, toBox: currentBox });
+      const ptStage = convertPointFromNode(stage, lastPointInA, boxA, { fromBox: currentBox, toBox: "padding" });
+      const ptRound = convertPointFromNode(stage, ptInB, boxB, { fromBox: currentBox, toBox: "padding" });
+      const originA = convertPointFromNode(stage, { x: 0, y: 0 }, boxA, { fromBox: currentBox, toBox: "padding" });
+      const originB = convertPointFromNode(stage, { x: 0, y: 0 }, boxB, { fromBox: currentBox, toBox: "padding" });
+
+      svg.appendChild(svgEl("line", {
+        x1: originA.x, y1: originA.y, x2: ptStage.x, y2: ptStage.y,
+        stroke: "rgba(29, 78, 216, 0.45)", "stroke-width": 1, "stroke-dasharray": "3 3",
+      }));
+      svg.appendChild(svgEl("line", {
+        x1: originB.x, y1: originB.y, x2: ptRound.x, y2: ptRound.y,
+        stroke: "rgba(124, 58, 237, 0.45)", "stroke-width": 1, "stroke-dasharray": "3 3",
+      }));
+      svg.appendChild(svgEl("circle", {
+        cx: ptStage.x, cy: ptStage.y, r: 4.5,
+        fill: "#141413", stroke: "#ffffff", "stroke-width": 2,
+      }));
+
+      const delta = Math.hypot(ptStage.x - ptRound.x, ptStage.y - ptRound.y);
+      boxACoords.textContent = `local (${fmt(lastPointInA.x)}, ${fmt(lastPointInA.y)})`;
+      boxBCoords.textContent = `mapped (${fmt(ptInB.x)}, ${fmt(ptInB.y)})`;
+      readout.innerHTML =
+        `<strong>A</strong> (${fmt(lastPointInA.x)}, ${fmt(lastPointInA.y)}) → ` +
+        `<strong>B</strong> (${fmt(ptInB.x)}, ${fmt(ptInB.y)})` +
+        ` &nbsp;·&nbsp; Δ ${delta.toFixed(3)}px`;
+    }
+
+    function runChecks() {
       const results = [];
-      const add = (name, ok, detail) => results.push({ name, ok, detail });
+      const add = (name, ok, val) => results.push({ name, ok, val });
 
-      // 1. All 4 box types
-      const boxes = ["content", "padding", "border", "margin"].map(b =>
-        getBoxQuads(boxA, { box: b, relativeTo: document })[0]
-      );
-      const widths = boxes.map(q => Math.hypot(q.p2.x - q.p1.x, q.p2.y - q.p1.y));
-      const mono = widths[0] < widths[1] && widths[1] < widths[2] && widths[2] < widths[3];
+      const widths = ["content", "padding", "border", "margin"].map(b => {
+        const q = getBoxQuads(boxA, { box: b, relativeTo: document })[0];
+        return Math.hypot(q.p2.x - q.p1.x, q.p2.y - q.p1.y);
+      });
       add(
-        "Element.getBoxQuads (content < padding < border < margin)",
-        mono,
-        `widths: ${widths.map(w => w.toFixed(1)).join(" < ")}px`
+        "Box model order",
+        widths[0] < widths[1] && widths[1] < widths[2] && widths[2] < widths[3],
+        `${widths[0].toFixed(0)} < ${widths[3].toFixed(0)}px`
       );
 
-      // 2. Round-trip convertPointFromNode A -> B -> A
       const p0 = { x: 42, y: 17 };
-      const pB = convertPointFromNode(boxB, p0, boxA);
-      const pBack = convertPointFromNode(boxA, pB, boxB);
+      const pBack = convertPointFromNode(boxA, convertPointFromNode(boxB, p0, boxA), boxB);
       const ptErr = Math.hypot(pBack.x - p0.x, pBack.y - p0.y);
-      add("convertPointFromNode round-trip (Box A ↔ Box B)", ptErr < 0.01, `error = ${ptErr.toFixed(5)}px`);
+      add("Point round-trip", ptErr < 0.01, `Δ ${ptErr.toFixed(4)}px`);
 
-      // 3. convertRectFromNode + convertQuadFromNode
       const rQuad = convertRectFromNode(boxB, { x: 0, y: 0, width: 50, height: 20 }, boxA);
       const qBack = convertQuadFromNode(boxA, rQuad, boxB);
       const qErr = Math.hypot(qBack.p3.x - 50, qBack.p3.y - 20);
-      add("convertRectFromNode & convertQuadFromNode round-trip", qErr < 0.01, `p3 error = ${qErr.toFixed(5)}px`);
+      add("Rect & quad round-trip", qErr < 0.01, `Δ ${qErr.toFixed(4)}px`);
 
-      // 4. Text node multi-line fragments
       const textQuads = getBoxQuads(fragInline.firstChild, { relativeTo: stage });
-      add("Text.getBoxQuads() multi-line fragments", textQuads.length >= 1, `${textQuads.length} line fragment(s)`);
+      add("Text fragments", textQuads.length >= 1, `${textQuads.length} line${textQuads.length === 1 ? "" : "s"}`);
 
-      // 5. Open Shadow DOM
       const shQuads = getBoxQuads(shadowBox, { relativeTo: stage });
-      add("Open Shadow DOM element getBoxQuads()", shQuads.length === 1, `p1=${fmtPt(shQuads[0].p1)}`);
+      add("Open Shadow DOM", shQuads.length === 1, `(${fmt(shQuads[0].p1.x)}, ${fmt(shQuads[0].p1.y)})`);
 
-      // 6. Same-origin iframe conversion
       const innerEl = sameOriginFrame.contentDocument?.getElementById("inner-target");
-      if (innerEl) {
-        const fq = getBoxQuads(innerEl, { relativeTo: stage })[0];
-        const ok = fq && fq.p1.x > 0 && fq.p1.y > 0;
-        add("Same-origin <iframe> cross-document getBoxQuads()", ok, `p1=${fmtPt(fq.p1)} rel. stage`);
-      }
+      const fq = innerEl ? getBoxQuads(innerEl, { relativeTo: stage })[0] : null;
+      add("Same-origin iframe", Boolean(fq && fq.p1.x > 0), fq ? `(${fmt(fq.p1.x)}, ${fmt(fq.p1.y)})` : "loading");
 
-      // 7. Cross-origin / sandboxed iframe blocked with SecurityError
       let threwSecErr = false;
       try {
         assertSameOriginPath(window, sandboxFrame.contentWindow);
       } catch (e) {
-        threwSecErr = e && e.name === "SecurityError";
+        threwSecErr = Boolean(e && e.name === "SecurityError");
       }
-      add(
-        "Cross-origin / opaque sandbox iframe throws SecurityError",
-        threwSecErr,
-        threwSecErr ? "Threw DOMException(SecurityError)" : "Did not throw SecurityError"
-      );
+      add("Cross-origin guard", threwSecErr, threwSecErr ? "SecurityError" : "missing");
 
-      // 8. Native comparison if available
       if (hasNative) {
         const polyQ = getBoxQuads(boxA, { box: currentBox, relativeTo: stage })[0];
         const natQ = boxA.getBoxQuads({ box: currentBox, relativeTo: stage })[0];
         const delta = maxQuadDelta(polyQ, natQ);
-        add(
-          "Polyfill vs Native Element.getBoxQuads() accuracy",
-          delta < 1.5,
-          `max corner delta = ${delta.toFixed(3)}px`
-        );
+        add("Native parity", delta < 1.5, `Δ ${delta.toFixed(2)}px`);
+        runtimeTag.textContent = `Native · Δ ${delta.toFixed(2)}px`;
+        runtimeTag.classList.add("has-native");
+      } else {
+        runtimeTag.textContent = "Polyfill active";
       }
 
-      const tbody = document.getElementById("test-tbody");
-      tbody.innerHTML = results.map(r => `
-        <tr>
-          <td>${r.name}</td>
-          <td><span class="badge ${r.ok ? "badge-pass" : "badge-fail"}">${r.ok ? "PASS" : "FAIL"}</span></td>
-          <td><code>${r.detail}</code></td>
-        </tr>
+      const passed = results.filter(r => r.ok).length;
+      document.getElementById("checks-summary").textContent = `${passed}/${results.length} passing`;
+      document.getElementById("checks-grid").innerHTML = results.map(r => `
+        <div class="check-row">
+          <span class="check-name">
+            <span class="check-mark ${r.ok ? "pass" : "fail"}">${r.ok ? "✓" : "✕"}</span>
+            <span>${r.name}</span>
+          </span>
+          <span class="check-val">${r.val}</span>
+        </div>
       `).join("");
     }
 
     function updateAll() {
       renderOverlay();
-      runSelfTests();
+      runChecks();
     }
 
-    // Wire controls
+    // Controls
     document.getElementById("box-pills").addEventListener("click", (e) => {
       if (e.target.tagName !== "BUTTON") return;
       currentBox = e.target.dataset.box;
@@ -747,29 +1204,81 @@
     });
 
     const handlePointer = (e) => {
-      const stageRect = stage.getBoundingClientRect();
-      const stagePt = { x: e.clientX - stageRect.left, y: e.clientY - stageRect.top };
-      lastPointInA = convertPointFromNode(boxA, stagePt, stage, { fromBox: "border", toBox: currentBox });
+      const rect = stage.getBoundingClientRect();
+      const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      lastPointInA = convertPointFromNode(boxA, pt, stage, { fromBox: "padding", toBox: currentBox });
       renderOverlay();
     };
-    boxA.addEventListener("mousemove", handlePointer);
-    boxA.addEventListener("click", handlePointer);
+    boxA.addEventListener("pointermove", handlePointer);
+    boxA.addEventListener("pointerdown", handlePointer);
 
     window.addEventListener("resize", updateAll);
     sameOriginFrame.addEventListener("load", updateAll);
     sandboxFrame.addEventListener("load", updateAll);
     requestAnimationFrame(updateAll);
 
-    // Load raw polyfill source into viewer
+    // Lightweight JS syntax highlighter (zero dependencies)
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    const JS_TOKEN_RE = new RegExp(
+      [
+        "(?<com>\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*)",
+        "(?<str>`(?:\\\\.|[^`\\\\])*`|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')",
+        "(?<num>\\b(?:0x[\\da-fA-F]+|\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?)\\b)",
+        "(?<kw>\\b(?:const|let|var|function|return|if|else|for|of|in|while|try|catch|throw|new|export|import|from|default|typeof|instanceof|void|continue|break|true|false|null|undefined|this)\\b)",
+        "(?<bi>\\b(?:DOMMatrix|DOMMatrixReadOnly|DOMQuad|DOMPoint|DOMPointReadOnly|DOMException|Element|Document|Text|Node|Range|CSSPseudoElement|Window|Object|Array|Set|Map|Math|Number|Boolean|Symbol|window|document|getComputedStyle)\\b)",
+        "(?<fn>\\b[a-zA-Z_$][\\w$]*(?=\\s*\\())",
+      ].join("|"),
+      "g"
+    );
+
+    function highlightJS(source) {
+      let out = "";
+      let last = 0;
+      for (const m of source.matchAll(JS_TOKEN_RE)) {
+        if (m.index > last) out += escapeHtml(source.slice(last, m.index));
+        const g = m.groups;
+        const cls = g.com ? "tok-com"
+          : g.str ? "tok-str"
+          : g.num ? "tok-num"
+          : g.kw  ? "tok-kw"
+          : g.bi  ? "tok-bi"
+          : "tok-fn";
+        // Split multiline tokens (like block comments) so each line gets its own .line wrapper
+        const parts = m[0].split("\n");
+        out += parts.map(p => `<span class="${cls}">${escapeHtml(p)}</span>`).join("\n");
+        last = m.index + m[0].length;
+      }
+      if (last < source.length) out += escapeHtml(source.slice(last));
+      return out
+        .replace(/\n$/, "")
+        .split("\n")
+        .map(line => `<span class="line">${line || " "}</span>`)
+        .join("");
+    }
+
+    const codeScroll = document.getElementById("code-scroll");
+    const expandBtn = document.getElementById("expand-btn");
+    expandBtn.addEventListener("click", () => {
+      const expanded = codeScroll.classList.toggle("expanded");
+      expandBtn.textContent = expanded ? "Collapse" : "Expand";
+    });
+
     fetch("./geometry-utils-polyfill.js")
       .then(r => r.text())
       .then(txt => {
-        document.getElementById("source-view").textContent = txt;
+        const lines = txt.trimEnd().split("\n").length;
+        const kb = (new Blob([txt]).size / 1024).toFixed(1);
+        document.getElementById("code-size").textContent = `${lines} lines · ${kb} KB`;
+        document.getElementById("source-view").innerHTML = highlightJS(txt);
+
         document.getElementById("copy-src-btn").addEventListener("click", async () => {
           await navigator.clipboard.writeText(txt);
           const btn = document.getElementById("copy-src-btn");
           btn.textContent = "Copied";
-          setTimeout(() => { btn.textContent = "Copy source"; }, 1500);
+          setTimeout(() => { btn.textContent = "Copy"; }, 1400);
         });
       });
   </script>
