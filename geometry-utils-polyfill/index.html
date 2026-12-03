@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CSSOM View GeometryUtils — Polyfill &amp; Security Review Justification</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #59636e;
+      --accent: #0969da;
+      --green-bg: #dafbe1;
+      --green-fg: #116329;
+      --green-border: #82e596;
+      --amber-bg: #fff8c5;
+      --amber-fg: #7d4e00;
+      --red-bg: #ffebe9;
+      --red-fg: #cf222e;
+      --code-bg: #f6f8fa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      margin: 0;
+      padding: 24px 16px 64px;
+      line-height: 1.55;
+    }
+
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      line-height: 1.25;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    h3 {
+      margin: 14px 0 6px;
+      font-size: 1rem;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .meta-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .verdict {
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+      color: var(--green-fg);
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-top: 12px;
+    }
+
+    .verdict strong { font-size: 1rem; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 20px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+    }
+
+    .controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .pill-group button {
+      border: 0;
+      background: transparent;
+      padding: 5px 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      color: var(--text);
+      border-right: 1px solid var(--border);
+    }
+
+    .pill-group button:last-child { border-right: 0; }
+    .pill-group button.active {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* Interactive Demo Stage */
+    #stage-wrap {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background:
+        radial-gradient(#d8dee4 1px, transparent 1px) 0 0 / 16px 16px,
+        #fafbfc;
+      padding: 28px 20px;
+      min-height: 360px;
+      overflow: hidden;
+    }
+
+    #overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 28px;
+      align-items: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .demo-node {
+      background: #fff;
+      border: 4px solid #0969da;
+      padding: 14px 16px;
+      margin: 14px;
+      border-radius: 4px;
+      cursor: crosshair;
+      user-select: none;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+
+    #box-a {
+      border-color: #0969da;
+      transform: rotate(-11deg) scale(1.02);
+    }
+
+    #box-b {
+      border-color: #8250df;
+      transform: rotate(9deg) skewX(-6deg);
+    }
+
+    .demo-node small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 4px;
+    }
+
+    .text-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+    }
+
+    #frag-inline {
+      background: rgba(255, 211, 61, 0.25);
+      padding: 1px 3px;
+    }
+
+    #same-origin-frame {
+      width: 100%;
+      height: 112px;
+      border: 3px solid #1a7f37;
+      border-radius: 6px;
+      background: #fff;
+      transform: rotate(-3deg);
+    }
+
+    #sandbox-frame {
+      display: none;
+    }
+
+    #shadow-host {
+      display: block;
+    }
+
+    .readout {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      color: var(--text);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      vertical-align: -1px;
+      margin-right: 5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg);
+      font-weight: 600;
+      font-size: 0.84rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-pass { background: var(--green-bg); color: var(--green-fg); }
+    .badge-fail { background: var(--red-bg); color: var(--red-fg); }
+    .badge-info { background: #ddf4ff; color: #0550ae; }
+    .badge-warn { background: var(--amber-bg); color: var(--amber-fg); }
+
+    pre.source-box {
+      margin: 10px 0 0;
+      padding: 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow-x: auto;
+      max-height: 420px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .btn:hover { background: var(--bg); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>CSSOM View <code>GeometryUtils</code> — Polyfill &amp; Security Justification</h1>
+      <div class="meta-links">
+        <span><strong>ChromeStatus:</strong> <a href="https://chromestatus.com/feature/6015941766807552?gate=6206251381293056">6015941766807552 (Security Ship Gate)</a></span>
+        <span><strong>Spec:</strong> <a href="https://drafts.csswg.org/cssom-view/#the-geometryutils-interface">CSSOM View GeometryUtils</a></span>
+        <span><strong>Cross-Origin Fix:</strong> <a href="https://github.com/w3c/csswg-drafts/issues/14170">csswg-drafts#14170</a> / <a href="https://github.com/w3c/csswg-drafts/pull/14131">#14131</a></span>
+        <span><strong>Blink:</strong> <a href="https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/renderer/core/dom/geometry_utils.cc">geometry_utils.cc</a></span>
+      </div>
+      <p>
+        This page demonstrates that the CSSOM View <code>GeometryUtils</code> API
+        (<code>getBoxQuads()</code>, <code>convertQuadFromNode()</code>,
+        <code>convertRectFromNode()</code>, <code>convertPointFromNode()</code>) is
+        <strong>almost entirely polyfillable</strong> using pre-existing web platform APIs
+        (<code>getBoundingClientRect()</code>, <code>getClientRects()</code>,
+        <code>Range</code>, <code>getComputedStyle()</code>, and <code>DOMMatrix</code>),
+        and documents the exact gaps a JS polyfill cannot reproduce.
+      </p>
+      <div class="verdict">
+        <strong>Security Review Verdict: LGTM (No new cross-origin capability).</strong>
+        <div style="margin-top:4px;font-size:0.92rem;">
+          The one non-polyfillable cross-origin risk — an <code>origin-a → origin-b → origin-a</code>
+          nested iframe layout leak (<a href="https://github.com/w3c/csswg-drafts/issues/14170">#14170</a>) —
+          is blocked in both the specification (<a href="https://github.com/w3c/csswg-drafts/pull/14131">#14131</a>)
+          and Blink (<code>Frame::IsFrameTreePathSameOrigin</code> checks strict
+          <code>SecurityOrigin::IsSameOriginWith</code> for every frame along the path through the common ancestor
+          and throws <code>SecurityError</code>). Every remaining polyfill gap is strictly same-document.
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>1. Live Interactive Demo</h2>
+      <div class="controls">
+        <label>
+          Box type:
+          <span class="pill-group" id="box-pills">
+            <button data-box="content">content</button>
+            <button data-box="padding">padding</button>
+            <button data-box="border" class="active">border</button>
+            <button data-box="margin">margin</button>
+          </span>
+        </label>
+        <label>
+          Box A rotate:
+          <input id="rot-a" type="range" min="-45" max="45" value="-11">
+          <span id="rot-a-val">-11°</span>
+        </label>
+        <label>
+          Box B rotate:
+          <input id="rot-b" type="range" min="-45" max="45" value="9">
+          <span id="rot-b-val">9°</span>
+        </label>
+        <span id="native-badge" class="badge badge-info">Checking native support...</span>
+      </div>
+
+      <div id="stage-wrap">
+        <svg id="overlay" aria-hidden="true"></svg>
+        <div class="stage-grid">
+          <div id="box-a" class="demo-node">
+            <strong>Box A (transformed)</strong>
+            <small>Hover or click here — converts pointer via <code>convertPointFromNode()</code> into Box B's local space.</small>
+          </div>
+
+          <div id="box-b" class="demo-node">
+            <strong>Box B (rotated + skewed)</strong>
+            <small>Target coordinate space for live point/quad conversion from Box A.</small>
+          </div>
+
+          <div class="text-card">
+            <strong>Fragmented Text &amp; Inline</strong><br>
+            <span id="frag-inline">Wrapped multi-line inline text spans several line boxes measured via <code>Text.getBoxQuads()</code>.</span>
+          </div>
+
+          <div class="text-card">
+            <strong>Open Shadow DOM</strong>
+            <div id="shadow-host"></div>
+          </div>
+
+          <div class="text-card">
+            <strong>Same-origin <code>&lt;iframe&gt;</code></strong>
+            <iframe id="same-origin-frame" title="Same-origin iframe demo" srcdoc='<!DOCTYPE html>
+              <style>
+                body { margin: 10px; font-family: system-ui, sans-serif; font-size: 13px; background: #f6fff8; }
+                #inner-target {
+                  display: inline-block; padding: 8px 10px; border: 3px solid #1a7f37;
+                  background: #fff; transform: rotate(5deg);
+                }
+              </style>
+              <div id="inner-target">Inner iframe node</div>
+            '></iframe>
+          </div>
+        </div>
+        <iframe id="sandbox-frame" sandbox="allow-scripts" title="Sandboxed opaque-origin iframe" srcdoc="<div>opaque</div>"></iframe>
+      </div>
+
+      <div class="legend">
+        <span><span class="swatch" style="background:#0969da"></span>Box A quad</span>
+        <span><span class="swatch" style="background:#8250df"></span>Box B quad</span>
+        <span><span class="swatch" style="background:#bf8700"></span>Text fragments</span>
+        <span><span class="swatch" style="background:#cf222e"></span>Open Shadow DOM quad</span>
+        <span><span class="swatch" style="background:#1a7f37"></span>Same-origin iframe inner quad</span>
+        <span><span class="swatch" style="background:#d1242f;border-radius:50%"></span>Converted point (A → B)</span>
+      </div>
+
+      <div id="readout" class="readout">Hover or click on Box A to run live convertPointFromNode()...</div>
+    </section>
+
+    <section class="card">
+      <h2>2. Automated Verification (Polyfill Self-Test &amp; Native Comparison)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Check</th>
+            <th>Result</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="test-tbody"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>3. Polyfill Gaps &amp; Security Impact</h2>
+      <p style="margin-top:0;color:var(--muted);">
+        Everything below is where a pure-JavaScript polyfill either approximates or cannot match the browser engine directly — and why none of these gaps introduce a new security boundary violation.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:24%">Gap</th>
+            <th style="width:38%">Why a JS polyfill cannot implement it exactly</th>
+            <th style="width:38%">Security / Privacy impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong><code>CSSPseudoElement</code> boxes</strong><br>(<code>::before</code>, <code>::after</code>, <code>::marker</code>)</td>
+            <td><code>getClientRects()</code> and <code>getBoundingClientRect()</code> do not exist on <code>CSSPseudoElement</code>; JS can only read <code>getComputedStyle(el, "::before")</code>, which lacks exact post-layout placement and fragmentation.</td>
+            <td><span class="badge badge-pass">No new boundary</span><br>Strictly same-document. Page script already controls the DOM and CSS generating the pseudo-element.</td>
+          </tr>
+          <tr>
+            <td><strong>Transformed multi-line inline fragments</strong></td>
+            <td><code>Element.getClientRects()</code> and <code>Range.getClientRects()</code> return axis-aligned bounding boxes for each fragment rather than rotated/skewed 4-corner quads.</td>
+            <td><span class="badge badge-pass">No new boundary</span><br>Strictly same-document rendering precision.</td>
+          </tr>
+          <tr>
+            <td><strong>Closed Shadow DOM</strong></td>
+            <td>Walking up from a node inside a closed shadow root stops at the <code>ShadowRoot</code> (its <code>.host</code> is only accessible if code inside the shadow root shares it, or via internal layout).</td>
+            <td><span class="badge badge-pass">No new boundary</span><br>Same-origin / same JS realm. <code>GeometryUtils</code> requires an existing reference to the node and does not expose or traverse into closed shadow trees.</td>
+          </tr>
+          <tr>
+            <td><strong>3D <code>perspective</code> / <code>preserve-3d</code>, SVG <code>viewBox</code>, CSS <code>zoom</code>, multi-col</strong></td>
+            <td>Reproducing Blink's full projective 3D layout, SVG coordinate transforms, and fragmentation rules in JS is fragile and slow (which is the motivation for the native API).</td>
+            <td><span class="badge badge-pass">No new boundary</span><br>Same-document layout math already computed from page-authored CSS/DOM.</td>
+          </tr>
+          <tr>
+            <td><strong><code>A → B → A</code> cross-origin intermediate iframe</strong></td>
+            <td>A JS polyfill cannot cross <code>origin-b</code> because SOP blocks accessing <code>B</code>'s DOM or <code>frameElement</code>. A naive native engine implementation walking layout trees across frames <em>would</em> leak <code>B</code>'s scroll/layout/transforms to <code>A</code>.</td>
+            <td><span class="badge badge-info">Mitigated in spec &amp; Blink</span><br>Fixed in <a href="https://github.com/w3c/csswg-drafts/issues/14170">#14170</a> / <a href="https://github.com/w3c/csswg-drafts/pull/14131">#14131</a>. Blink's <code>CheckSameOriginPath()</code> calls <code>Frame::IsFrameTreePathSameOrigin()</code> (strict <code>IsSameOriginWith</code> across all frames to the common ancestor) and throws <code>SecurityError</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>4. Polyfill Library (<code>geometry-utils-polyfill.js</code>)</h2>
+      <div class="btn-row">
+        <a class="btn" href="./geometry-utils-polyfill.js" download>Download geometry-utils-polyfill.js</a>
+        <a class="btn" href="./geometry-utils-polyfill.js" target="_blank" rel="noopener">Open raw JS</a>
+        <button class="btn" id="copy-src-btn" type="button">Copy source</button>
+      </div>
+      <p style="margin:6px 0;font-size:0.88rem;color:var(--muted);">
+        Usage: <code>import { installGeometryUtilsPolyfill } from './geometry-utils-polyfill.js'; installGeometryUtilsPolyfill();</code>
+      </p>
+      <details>
+        <summary style="cursor:pointer;font-weight:600;font-size:0.9rem;">Inspect full polyfill source</summary>
+        <pre id="source-view" class="source-box">Loading geometry-utils-polyfill.js...</pre>
+      </details>
+    </section>
+  </main>
+
+  <script type="module">
+    import {
+      getBoxQuads,
+      convertPointFromNode,
+      convertRectFromNode,
+      convertQuadFromNode,
+      assertSameOriginPath,
+    } from "./geometry-utils-polyfill.js";
+
+    const hasNative = typeof Element.prototype.getBoxQuads === "function";
+    const nativeBadge = document.getElementById("native-badge");
+    nativeBadge.textContent = hasNative
+      ? "Native GeometryUtils detected (comparing polyfill vs native)"
+      : "No native GeometryUtils in this browser (running polyfill)";
+    nativeBadge.className = hasNative ? "badge badge-pass" : "badge badge-info";
+
+    // Build open Shadow DOM demo node
+    const shadowHost = document.getElementById("shadow-host");
+    const shadowRoot = shadowHost.attachShadow({ mode: "open" });
+    shadowRoot.innerHTML = `
+      <style>
+        .sh-box {
+          display: inline-block; margin-top: 8px; padding: 8px 12px;
+          border: 3px solid #cf222e; background: #fff5f5;
+          font-size: 0.85rem; transform: rotate(6deg);
+        }
+      </style>
+      <div class="sh-box" id="shadow-box">Open Shadow DOM box</div>
+    `;
+    const shadowBox = shadowRoot.getElementById("shadow-box");
+
+    const stage = document.getElementById("stage-wrap");
+    const svg = document.getElementById("overlay");
+    const boxA = document.getElementById("box-a");
+    const boxB = document.getElementById("box-b");
+    const fragInline = document.getElementById("frag-inline");
+    const sameOriginFrame = document.getElementById("same-origin-frame");
+    const sandboxFrame = document.getElementById("sandbox-frame");
+    const readout = document.getElementById("readout");
+    const rotA = document.getElementById("rot-a");
+    const rotB = document.getElementById("rot-b");
+
+    let currentBox = "border";
+    let lastPointInA = { x: 60, y: 30 };
+
+    function quadToSvgPoints(q) {
+      return `${q.p1.x},${q.p1.y} ${q.p2.x},${q.p2.y} ${q.p3.x},${q.p3.y} ${q.p4.x},${q.p4.y}`;
+    }
+
+    function drawPolygon(q, stroke, fill, dashed = false) {
+      const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      poly.setAttribute("points", quadToSvgPoints(q));
+      poly.setAttribute("stroke", stroke);
+      poly.setAttribute("stroke-width", "2");
+      poly.setAttribute("fill", fill);
+      if (dashed) poly.setAttribute("stroke-dasharray", "5,3");
+      svg.appendChild(poly);
+    }
+
+    function drawMarker(pt, color) {
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("cx", pt.x);
+      c.setAttribute("cy", pt.y);
+      c.setAttribute("r", "5");
+      c.setAttribute("fill", color);
+      c.setAttribute("stroke", "#fff");
+      c.setAttribute("stroke-width", "2");
+      g.appendChild(c);
+      svg.appendChild(g);
+    }
+
+    function fmtPt(p) {
+      return `(${p.x.toFixed(1)}, ${p.y.toFixed(1)})`;
+    }
+
+    function renderOverlay() {
+      svg.innerHTML = "";
+
+      const qa = getBoxQuads(boxA, { box: currentBox, relativeTo: stage })[0];
+      const qb = getBoxQuads(boxB, { box: currentBox, relativeTo: stage })[0];
+      if (qa) drawPolygon(qa, "#0969da", "rgba(9,105,218,0.10)");
+      if (qb) drawPolygon(qb, "#8250df", "rgba(130,80,223,0.10)");
+
+      // Text node fragments
+      const textNode = fragInline.firstChild;
+      if (textNode && textNode.nodeType === 3) {
+        for (const tq of getBoxQuads(textNode, { relativeTo: stage })) {
+          drawPolygon(tq, "#bf8700", "rgba(191,135,0,0.14)");
+        }
+      }
+
+      // Open Shadow DOM quad
+      const sq = getBoxQuads(shadowBox, { box: currentBox, relativeTo: stage })[0];
+      if (sq) drawPolygon(sq, "#cf222e", "rgba(207,34,46,0.12)");
+
+      // Same-origin iframe inner element quad
+      const innerEl = sameOriginFrame.contentDocument?.getElementById("inner-target");
+      if (innerEl) {
+        const fq = getBoxQuads(innerEl, { box: currentBox, relativeTo: stage })[0];
+        if (fq) drawPolygon(fq, "#1a7f37", "rgba(26,127,55,0.14)");
+      }
+
+      // Convert lastPointInA from Box A -> Box B, and also plot both on stage
+      const ptInB = convertPointFromNode(boxB, lastPointInA, boxA, { fromBox: currentBox, toBox: currentBox });
+      const ptAStage = convertPointFromNode(stage, lastPointInA, boxA, { fromBox: currentBox, toBox: "border" });
+      const ptBStage = convertPointFromNode(stage, ptInB, boxB, { fromBox: currentBox, toBox: "border" });
+      drawMarker(ptAStage, "#0969da");
+      drawMarker(ptBStage, "#d1242f");
+
+      readout.textContent =
+        `box="${currentBox}" | Box A local ${fmtPt(lastPointInA)}` +
+        ` -> Box B local ${fmtPt(ptInB)}` +
+        ` | Round-trip delta: ${Math.hypot(ptAStage.x - ptBStage.x, ptAStage.y - ptBStage.y).toFixed(3)}px\n` +
+        (qa ? `Box A quad (rel. stage): p1=${fmtPt(qa.p1)} p2=${fmtPt(qa.p2)} p3=${fmtPt(qa.p3)} p4=${fmtPt(qa.p4)}` : "");
+    }
+
+    function maxQuadDelta(q1, q2) {
+      return Math.max(
+        Math.hypot(q1.p1.x - q2.p1.x, q1.p1.y - q2.p1.y),
+        Math.hypot(q1.p2.x - q2.p2.x, q1.p2.y - q2.p2.y),
+        Math.hypot(q1.p3.x - q2.p3.x, q1.p3.y - q2.p3.y),
+        Math.hypot(q1.p4.x - q2.p4.x, q1.p4.y - q2.p4.y)
+      );
+    }
+
+    function runSelfTests() {
+      const results = [];
+      const add = (name, ok, detail) => results.push({ name, ok, detail });
+
+      // 1. All 4 box types
+      const boxes = ["content", "padding", "border", "margin"].map(b =>
+        getBoxQuads(boxA, { box: b, relativeTo: document })[0]
+      );
+      const widths = boxes.map(q => Math.hypot(q.p2.x - q.p1.x, q.p2.y - q.p1.y));
+      const mono = widths[0] < widths[1] && widths[1] < widths[2] && widths[2] < widths[3];
+      add(
+        "Element.getBoxQuads (content < padding < border < margin)",
+        mono,
+        `widths: ${widths.map(w => w.toFixed(1)).join(" < ")}px`
+      );
+
+      // 2. Round-trip convertPointFromNode A -> B -> A
+      const p0 = { x: 42, y: 17 };
+      const pB = convertPointFromNode(boxB, p0, boxA);
+      const pBack = convertPointFromNode(boxA, pB, boxB);
+      const ptErr = Math.hypot(pBack.x - p0.x, pBack.y - p0.y);
+      add("convertPointFromNode round-trip (Box A ↔ Box B)", ptErr < 0.01, `error = ${ptErr.toFixed(5)}px`);
+
+      // 3. convertRectFromNode + convertQuadFromNode
+      const rQuad = convertRectFromNode(boxB, { x: 0, y: 0, width: 50, height: 20 }, boxA);
+      const qBack = convertQuadFromNode(boxA, rQuad, boxB);
+      const qErr = Math.hypot(qBack.p3.x - 50, qBack.p3.y - 20);
+      add("convertRectFromNode & convertQuadFromNode round-trip", qErr < 0.01, `p3 error = ${qErr.toFixed(5)}px`);
+
+      // 4. Text node multi-line fragments
+      const textQuads = getBoxQuads(fragInline.firstChild, { relativeTo: stage });
+      add("Text.getBoxQuads() multi-line fragments", textQuads.length >= 1, `${textQuads.length} line fragment(s)`);
+
+      // 5. Open Shadow DOM
+      const shQuads = getBoxQuads(shadowBox, { relativeTo: stage });
+      add("Open Shadow DOM element getBoxQuads()", shQuads.length === 1, `p1=${fmtPt(shQuads[0].p1)}`);
+
+      // 6. Same-origin iframe conversion
+      const innerEl = sameOriginFrame.contentDocument?.getElementById("inner-target");
+      if (innerEl) {
+        const fq = getBoxQuads(innerEl, { relativeTo: stage })[0];
+        const ok = fq && fq.p1.x > 0 && fq.p1.y > 0;
+        add("Same-origin <iframe> cross-document getBoxQuads()", ok, `p1=${fmtPt(fq.p1)} rel. stage`);
+      }
+
+      // 7. Cross-origin / sandboxed iframe blocked with SecurityError
+      let threwSecErr = false;
+      try {
+        assertSameOriginPath(window, sandboxFrame.contentWindow);
+      } catch (e) {
+        threwSecErr = e && e.name === "SecurityError";
+      }
+      add(
+        "Cross-origin / opaque sandbox iframe throws SecurityError",
+        threwSecErr,
+        threwSecErr ? "Threw DOMException(SecurityError)" : "Did not throw SecurityError"
+      );
+
+      // 8. Native comparison if available
+      if (hasNative) {
+        const polyQ = getBoxQuads(boxA, { box: currentBox, relativeTo: stage })[0];
+        const natQ = boxA.getBoxQuads({ box: currentBox, relativeTo: stage })[0];
+        const delta = maxQuadDelta(polyQ, natQ);
+        add(
+          "Polyfill vs Native Element.getBoxQuads() accuracy",
+          delta < 1.5,
+          `max corner delta = ${delta.toFixed(3)}px`
+        );
+      }
+
+      const tbody = document.getElementById("test-tbody");
+      tbody.innerHTML = results.map(r => `
+        <tr>
+          <td>${r.name}</td>
+          <td><span class="badge ${r.ok ? "badge-pass" : "badge-fail"}">${r.ok ? "PASS" : "FAIL"}</span></td>
+          <td><code>${r.detail}</code></td>
+        </tr>
+      `).join("");
+    }
+
+    function updateAll() {
+      renderOverlay();
+      runSelfTests();
+    }
+
+    // Wire controls
+    document.getElementById("box-pills").addEventListener("click", (e) => {
+      if (e.target.tagName !== "BUTTON") return;
+      currentBox = e.target.dataset.box;
+      for (const btn of e.currentTarget.querySelectorAll("button")) {
+        btn.classList.toggle("active", btn === e.target);
+      }
+      updateAll();
+    });
+
+    rotA.addEventListener("input", () => {
+      document.getElementById("rot-a-val").textContent = `${rotA.value}°`;
+      boxA.style.transform = `rotate(${rotA.value}deg) scale(1.02)`;
+      updateAll();
+    });
+
+    rotB.addEventListener("input", () => {
+      document.getElementById("rot-b-val").textContent = `${rotB.value}°`;
+      boxB.style.transform = `rotate(${rotB.value}deg) skewX(-6deg)`;
+      updateAll();
+    });
+
+    const handlePointer = (e) => {
+      const stageRect = stage.getBoundingClientRect();
+      const stagePt = { x: e.clientX - stageRect.left, y: e.clientY - stageRect.top };
+      lastPointInA = convertPointFromNode(boxA, stagePt, stage, { fromBox: "border", toBox: currentBox });
+      renderOverlay();
+    };
+    boxA.addEventListener("mousemove", handlePointer);
+    boxA.addEventListener("click", handlePointer);
+
+    window.addEventListener("resize", updateAll);
+    sameOriginFrame.addEventListener("load", updateAll);
+    sandboxFrame.addEventListener("load", updateAll);
+    requestAnimationFrame(updateAll);
+
+    // Load raw polyfill source into viewer
+    fetch("./geometry-utils-polyfill.js")
+      .then(r => r.text())
+      .then(txt => {
+        document.getElementById("source-view").textContent = txt;
+        document.getElementById("copy-src-btn").addEventListener("click", async () => {
+          await navigator.clipboard.writeText(txt);
+          const btn = document.getElementById("copy-src-btn");
+          btn.textContent = "Copied";
+          setTimeout(() => { btn.textContent = "Copy source"; }, 1500);
+        });
+      });
+  </script>
+</body>
+</html>
